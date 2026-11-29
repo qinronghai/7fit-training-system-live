@@ -47,7 +47,8 @@ export function createDemoMembers(fixture = sampleMember) {
 
 export function createDemoRepository({ members: initialMembers, sessions: initialSessions }) {
   const members = new Map(initialMembers.map(member => [member.id, member]));
-  const sessions = new Map(initialSessions.map(record => [record.session.id, record]));
+  // Stored sessions always carry a revision in the database; sample fixtures may omit it.
+  const sessions = new Map(initialSessions.map(record => [record.session.id, { ...record, session: { revision: 1, ...record.session } }]));
 
   function matchingSessions(memberId, status) {
     return [...sessions.values()].filter(({ session }) => session.memberId === memberId && (!status || session.status === status))
@@ -122,6 +123,17 @@ export function createDemoRepository({ members: initialMembers, sessions: initia
       return { sessionId, revision: expectedRevision + 1, status: 'DELETED', deleted: true };
     },
     async countCompletedSessions(memberId) { return matchingSessions(memberId, 'COMPLETED').length; },
+    async listCompletedSessionSummaries(since) {
+      return [...sessions.values()].filter(({ session }) => session.status === 'COMPLETED' && session.sessionDate >= since)
+        .map(({ session }) => ({ memberId: session.memberId, sessionDate: session.sessionDate, sessionTitle: session.sessionTitle }));
+    },
+    async amendCompletedSession({ sessionId, expectedRevision, patch, items, updatedAt }) {
+      const record = sessions.get(sessionId);
+      if (!record || record.session.revision !== expectedRevision || record.session.status !== 'COMPLETED') return null;
+      Object.assign(record.session, patch, { revision: expectedRevision + 1, updatedAt });
+      for (const item of items) Object.assign(record.items.find(value => value.id === item.id), item);
+      return { session: record.session, items: record.items };
+    },
     async listBodyMeasurements(memberId) {
       return [...measurements.values()].filter(row => row.memberId === memberId)
         .sort((a, b) => b.measuredOn.localeCompare(a.measuredOn) || b.createdAt.localeCompare(a.createdAt));

@@ -257,6 +257,36 @@ const repository = {
     }));
   },
 
+  async listCompletedSessionSummaries(since: string) {
+    const { data, error } = await supabase.from("training_sessions")
+      .select("member_id,session_date,session_title")
+      .eq("status", "COMPLETED")
+      .gte("session_date", since)
+      .order("session_date", { ascending: false })
+      .limit(2000);
+    throwOnError(error);
+    return (data || []).map((row: any) => ({ memberId: row.member_id, sessionDate: row.session_date, sessionTitle: row.session_title }));
+  },
+
+  async amendCompletedSession({ sessionId, expectedRevision, patch, items, updatedAt }: { sessionId: string; expectedRevision: number; patch: any; items: any[]; updatedAt: string }) {
+    const payload: Record<string, unknown> = { revision: expectedRevision + 1, updated_at: updatedAt };
+    if (patch.coachNote !== undefined) payload.coach_note = patch.coachNote;
+    if (patch.memberCopyText !== undefined) payload.member_copy_text = patch.memberCopyText;
+    const { data, error } = await supabase.from("training_sessions").update(payload)
+      .eq("id", sessionId).eq("revision", expectedRevision).eq("status", "COMPLETED")
+      .select(SESSION_COLUMNS).maybeSingle();
+    throwOnError(error);
+    if (!data) return null;
+    for (const item of items) {
+      const { error: itemError } = await supabase.from("training_session_items").update({
+        sets: item.sets ?? null, reps: item.reps ?? null, load_kg: item.loadKg ?? null,
+        completed: item.completed, note: item.note ?? null, updated_at: updatedAt,
+      }).eq("id", item.id).eq("session_id", sessionId);
+      throwOnError(itemError);
+    }
+    return this.getSession(sessionId);
+  },
+
   async countCompletedSessions(memberId: string) {
     const { count, error } = await supabase.from("training_sessions")
       .select("id", { count: "exact", head: true })

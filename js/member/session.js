@@ -208,11 +208,17 @@
     const recoveryRows=recoverySource.map(item=>`<li><strong>${esc(item.name||'训练后拉伸')}</strong>${item.prescription?`<span>${esc(item.prescription)}</span>`:''}${item.regionLabel?`<small>${esc(item.regionLabel)}</small>`:''}</li>`).join('');
     const recoverySection=`<section class="member-session-section" data-member-session-recovery><h4>训练后恢复 · 拉伸</h4>${recoveryRows?`<ul class="member-session-recovery-list">${recoveryRows}</ul>`:'<p class="member-state-note">此历史记录未保存训练后拉伸快照。</p>'}</section>`;
     const actions=editable?executionActions():readOnlyActions();
-    const content=editable?`<form data-session-execution novalidate>${prepSection}${trainingSection}${recoverySection}${actions}</form>`:`${prepSection}${trainingSection}${recoverySection}${actions}`;
+    const record=window.V14MemberRecord?.markup?.(currentSession,currentItems,details,window.V14CoachModules?.MemberCenter?.currentMemberName?.())||{top:'',bottom:''};
+    const content=editable?`<form data-session-execution novalidate>${prepSection}${trainingSection}${recoverySection}${actions}</form>`:`${record.top}${prepSection}${trainingSection}${recoverySection}${record.bottom}${actions}`;
     dialog.querySelector('[data-session-detail-content]').innerHTML=`<div class="member-session-summary"><h3>${esc(currentSession.sessionTitle||currentSession.templateKey||'训练课程')}</h3><p>${esc(currentSession.templateKey||'课程')} · ${esc(currentSession.levelSnapshot||'等级未记录')}</p>${currentSession.coachNote?`<p>${esc(currentSession.coachNote)}</p>`:''}</div>${content}<div class="member-session-mutation-error" data-session-mutation-error role="alert" hidden></div>`;
   }
 
   function prepSectionLabel(){return '<h5>动态热身与激活</h5>';}
+
+  function recordContext(){
+    const version=requestVersion;
+    return {session:currentSession,items:currentItems,reload:()=>loadSession(currentSessionId,version),changed:()=>onSessionChanged?.(currentSession)};
+  }
 
   function ensureDialog(){
     if(dialog)return dialog;
@@ -227,6 +233,7 @@
       if(event.target===dialog){if(!mutationInFlight)dialog.close();return;}
       const target=event.target.closest('button');
       if(!target)return;
+      if(window.V14MemberRecord?.click?.(target,recordContext()))return;
       if(target.matches('[data-session-copy-to-member]')){window.V14CoachModules?.MemberCenter?.copySessionToCurrentMember?.(target);return;}
       if(target.matches('[data-session-detail-retry]'))void loadSession(currentSessionId,requestVersion);
       if(target.matches('[data-session-cancel-request]')){
@@ -250,6 +257,7 @@
       }
     });
     dialog.addEventListener('submit',event=>{
+      if(event.target.matches('[data-record-amend]')){event.preventDefault();window.V14MemberRecord?.submit?.(event.target,recordContext());return;}
       const form=event.target.closest('[data-session-execution]');
       if(!form)return;
       event.preventDefault();void completeCurrentSession(form);
