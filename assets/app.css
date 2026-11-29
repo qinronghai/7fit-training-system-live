@@ -2506,7 +2506,7 @@ body:has(.f111-workspace) .f111-action-drawer-close{width:44px;height:44px;flex-
   .sidebar.is-mobile-open{z-index:60;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   /* The composer is a focused task screen: its copy/save bar replaces the tab bar. */
   body:has(.f111-workspace) .mobile-menu-button{display:block!important;min-width:44px;min-height:44px}
-  body:has(.f111-workspace){--f111-nav-height:env(safe-area-inset-bottom)}
+  body:has(.f111-workspace){--f111-nav-height:0px}
   body:has(.f111-workspace) .mobile-nav{display:none}
   html:has(.f111-workspace){scroll-padding-block:68px calc(72px + env(safe-area-inset-bottom))}
   .f111-workspace .f111-course-output-section{padding-bottom:calc(7px + env(safe-area-inset-bottom))}
