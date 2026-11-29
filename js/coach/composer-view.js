@@ -190,7 +190,7 @@
   function courseOutputSection(ctx){
     const state=memberContextMemberId===ctx.memberId?memberContextState:null;
     const name=state?.member?.displayName||state?.context?.displayName;
-    return `<footer class="f111-course-output-section${ctx.memberId?' has-member':''}"><div id="copy-session-status" role="status"></div><div class="f111-course-output-actions"><button class="f111-copy-trigger" type="button" data-f111-copy aria-haspopup="dialog">复制课程</button>${M.MemberSelector?.buttonMarkup?.(name,Boolean(ctx.memberId&&!ctx.memberContext))||''}</div></footer>`;
+    return `<footer class="f111-course-output-section${ctx.memberId?' has-member':''}"><div id="copy-session-status" role="status"></div><div class="f111-course-output-actions"><a class="f111-members-link" href="#/coach/members">会员</a><button class="f111-copy-trigger" type="button" data-f111-copy aria-haspopup="dialog">复制课程</button>${M.MemberSelector?.buttonMarkup?.(name,Boolean(ctx.memberId&&!ctx.memberContext))||''}</div></footer>`;
   }
 
   function recoverySection(recovery){
