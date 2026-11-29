@@ -194,14 +194,29 @@
     return `<section class="member-timeline" data-member-timeline aria-labelledby="member-timeline-title" aria-busy="${timelineLoading}"><div class="member-section-heading"><div><h2 id="member-timeline-title">训练记录</h2><p>待训练、已完成与已取消的课程都保留在时间线上。</p></div></div><p class="member-copy-inline-status" data-member-copy-feedback role="status" aria-live="polite"></p><p class="member-timeline-feedback" data-member-timeline-feedback role="status" aria-live="polite"></p>${items?`<ol>${items}</ol>`:'<p class="member-state-note">还没有课程记录。</p>'}${timelineLoadError?'<p class="member-load-more-error" role="alert">更早的课程记录暂时无法读取，请重试。</p>':''}${timelineHasMore?`<button class="member-load-more" type="button" data-member-load-more ${timelineLoading?'disabled':''}>${timelineLoading?'正在加载…':'加载更早记录'}</button>`:''}</section>`;
   }
 
-  function todayAction(member,context,sessions,todayPlans){
-    if(member.archivedAt||member.status!=='ACTIVE')return '';
+  // The class card at the top of the member page: today's class, else the next queued class, else ways to plan one.
+  function nextPlan(sessions){
+    return (sessions||[]).filter(session=>session.status==='PLANNED')
+      .sort((a,b)=>String(a.sessionDate).localeCompare(String(b.sessionDate))||String(a.createdAt).localeCompare(String(b.createdAt)))[0]||null;
+  }
+
+  function todayCard(member,context,sessions,todayPlans){
+    if(member.archivedAt||member.status!=='ACTIVE')return null;
     const classButton=(session,label)=>`<button type="button" class="member-next-session" data-class-mode-open data-session-id="${esc(session.id)}">${esc(label)}</button>`;
     const listButton=session=>`<button type="button" class="member-list-record" data-practice-open data-session-id="${esc(session.id)}">列表记录</button>`;
-    if(todayPlans.length===1)return `<div class="member-today-actions">${classButton(todayPlans[0],'开始上课')}${listButton(todayPlans[0])}</div>`;
-    if(todayPlans.length>1)return `<details class="member-today-choices"><summary class="member-next-session">开始上课</summary>${todayPlans.map(session=>classButton(session,session.sessionTitle||session.templateKey)).join('')}</details>`;
-    return `<a class="member-next-session" data-member-next-session href="${nextSessionHref(context)}">${sessions.length||context.lastCompletedSession?'编今天的课':'编第一节课'}</a>`;
+    const composerLink=`<a data-member-next-session href="${nextSessionHref(context)}">去编课页</a>`;
+    const planLinks=`<div class="mh-plan-links three"><button type="button" data-member-plan-open>再排一节</button><button type="button" data-member-pack-open>排一期</button>${composerLink}</div>`;
+    if(todayPlans.length>1)return {label:'今天的课',title:`今天有 ${todayPlans.length} 节课`,body:`<details class="member-today-choices"><summary class="member-next-session">开始上课</summary>${todayPlans.map(session=>classButton(session,session.sessionTitle||session.templateKey)).join('')}</details>`};
+    const next=todayPlans[0]||nextPlan(sessions);
+    if(next){
+      const queued=(sessions||[]).filter(session=>session.status==='PLANNED').length;
+      const label=next.sessionDate===window.V14MemberSnapshots?.localDate?.()?'今天的课':'下一节课';
+      return {label:queued>1?`${label} · 还排了 ${queued-1} 节`:label,title:next.sessionTitle||next.templateKey||'今天的课',body:`<div class="member-today-actions">${classButton(next,'开始上课')}${listButton(next)}</div>${planLinks}`};
+    }
+    return {label:'今天的课',title:'还没排课',body:`<button type="button" class="member-next-session mh-plan-primary" data-member-plan-open>${sessions.length||context.lastCompletedSession?'排今天的课':'排第一节课'}</button>
+      <div class="mh-plan-links"><button type="button" data-member-pack-open>排一期课包</button>${composerLink}</div>`};
   }
+
 
   function renderMemberDetail(member,context,sessions,practice,todayPlans,measurements){
     const archived=!!member.archivedAt,H=window.V14MemberHome;
@@ -211,13 +226,13 @@
       <button type="button" class="member-record-link" data-practice-open data-session-id="${esc(last.id)}">查看完整记录</button>`:'<p class="mh-sub" data-member-recent-empty>暂无已完成训练</p>';
     const manage=archived?`<button type="button" data-member-restore="${esc(member.id)}">恢复会员</button>`:
       `<button type="button" class="member-archive-action" data-member-archive="${esc(member.id)}">归档</button>`;
-    const today=todayAction(member,context,sessions,todayPlans);
+    const today=todayCard(member,context,sessions,todayPlans);
     const todayDate=window.V14MemberSnapshots?.localDate?.();
     return `<section class="member-center-page member-detail-page" data-member-center-page="detail">
       <a class="member-back-link" href="#/coach/members">返回会员管理</a>
       <header class="member-detail-heading"><div><h1>${esc(member.displayName)}</h1><p>${archived?'已归档':statusLabel(member.status)}</p>${demoLabel()}${H.heroMarkup(member,context,todayDate)}</div>
         <details class="member-more"><summary>更多操作</summary>${manage}</details></header>
-      ${today?`<section class="mh-card mh-today" aria-labelledby="mh-today-title"><p class="vb-label">今天的课</p><h2 id="mh-today-title">${todayPlans.length===1?esc(todayPlans[0].sessionTitle||todayPlans[0].templateKey||'今天的课'):todayPlans.length>1?`今天有 ${todayPlans.length} 节课`:'今天还没排课'}</h2>${today}</section>`:''}
+      ${today?`<section class="mh-card mh-today" aria-labelledby="mh-today-title"><p class="vb-label">${esc(today.label)}</p><h2 id="mh-today-title">${esc(today.title)}</h2>${today.body}</section>`:''}
       ${archived?'':H.notesMarkup(member)}
       <section class="member-last-practice mh-card" data-member-recent-context aria-labelledby="mh-last-title"><h2 id="mh-last-title">上次练了什么</h2>${lastRecord}</section>
       ${H.progressMarkup(context)}${H.bodyMarkup(member,measurements)}${H.weeksMarkup(context)}
@@ -554,6 +569,7 @@
     if(target.matches('[data-member-archive-confirm]')){void archiveMember(root,rerender);return;}
     if(target.matches('[data-member-restore]')){void restoreMember(target.dataset.memberRestore,rerender);return;}
     if(target.matches('[data-member-retry]')){scheduleListLoad(0);return;}
+    if(target.matches('[data-member-plan-open],[data-member-pack-open]')){if(currentMember)window.V14MemberPlanner?.open?.({member:currentMember,sessions:currentSessions,view:target.matches('[data-member-pack-open]')?'pack':'today',onSaved:()=>route?.page==='member-detail'?loadDetail(root):undefined});return;}
     if(target.matches('[data-member-body-open],[data-member-body-add]')){if(currentMember)window.V14MemberBodyUI?.open?.({member:currentMember,measurements:currentMeasurements,focusForm:target.matches('[data-member-body-add]'),onChanged:()=>route?.page==='member-detail'?loadDetail(root):undefined});return;}
     if(target.matches('[data-member-copy-device]')){void copyDeviceCode(target);return;}
     if(target.matches('[data-member-load-more-members]')){loadMoreMembers();return;}
