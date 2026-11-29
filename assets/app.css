@@ -2520,3 +2520,10 @@ body:has(.f111-workspace) .f111-action-drawer-close{width:44px;height:44px;flex-
   .member-session-delete-action{min-width:44px}
 }
 .coach-start,.coach-start-others{max-width:760px}
+/* The composer hides the tab bar, so its copy/save bar carries the members entry on phones. */
+.f111-workspace .f111-members-link{display:none}
+@media(max-width:979px){
+  .f111-workspace .f111-members-link{display:grid;place-items:center;min-height:44px;padding:0 4px;border-radius:10px;color:var(--purple-dark);font-size:var(--f111-body-size);font-weight:700;text-decoration:none}
+  .f111-workspace .f111-course-output-actions{grid-template-columns:56px minmax(0,1.6fr) minmax(6.5rem,1fr)}
+  .f111-workspace .has-member .f111-course-output-actions{grid-template-columns:56px minmax(0,1fr) minmax(0,1.6fr)}
+}
