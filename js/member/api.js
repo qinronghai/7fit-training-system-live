@@ -142,7 +142,7 @@
     }
     const transfer=text.match(/(mdev_[A-Za-z0-9_-]{43})(?:\.(\d{12,14}))?/);
     if(!transfer)throw new MemberApiError('invalid_device_code',400);
-    const expires=Number(transfer[2])||Date.now()+30*86400*1000;
+    const expires=Number(transfer[2])||Date.now()+365*86400*1000;
     if(!(expires>Date.now()))throw new MemberApiError('invalid_device_enrollment',401);
     deviceSession={token:transfer[1],expiresAt:new Date(expires).toISOString()};
     try{window.localStorage.setItem(DEVICE_SESSION_KEY,JSON.stringify(deviceSession));}catch(_){}
