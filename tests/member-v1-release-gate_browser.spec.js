@@ -60,6 +60,7 @@ async function installReleaseApi(page) {
       state.members = [member];
       return response(route, { member });
     }
+    if (action === 'list-body-measurements') return response(route, { measurements: [] });
     if (action === 'get-member-training-context') {
       const member = state.members.find(value => value.id === url.searchParams.get('memberId'));
       if (!member) return response(route, { error: 'member_not_found' }, 404);
@@ -122,8 +123,9 @@ test('Member-first and Template-first F111 complete the local release flow', asy
   await page.getByRole('button', { name: '新增会员', exact: true }).click();
   const memberForm = page.locator('[data-member-form-dialog]');
   await memberForm.locator('[name="displayName"]').fill('林同学');
-  await memberForm.locator('[name="trainingLevel"]').selectOption('L2');
-  await memberForm.locator('[name="primaryGoal"]').fill('提升力量');
+  await memberForm.locator('label:has(input[name="trainingLevel"][value="L2"])').click();
+  await memberForm.locator('[data-member-goals] summary').click();
+  await memberForm.locator('label:has(input[name="goals"][value="提升力量"])').click();
   await memberForm.locator('[data-member-form-submit]').click();
   await expect(page.locator(`[data-member-row="${MEMBER_ID}"]`)).toBeVisible();
   await page.locator(`[data-member-open="${MEMBER_ID}"]`).click();
@@ -209,7 +211,8 @@ test('Member-first and Template-first F111 complete the local release flow', asy
   const lastPractice=page.locator('[data-member-recent-context]');
   await expect(lastPractice).toContainText(replacementName);
   await expect(lastPractice).toContainText('3 组 × 10 次 × 20 kg');
-  await expect(lastPractice.getByText('编今天的课')).toBeInViewport();
+  // The today card leads the page, above the last practice.
+  await expect(page.locator('.mh-today').getByText('编今天的课')).toBeInViewport();
 
   const plannedActionBeforeMetadataChange = structuredClone(plannedBefore.plannedActionSnapshot);
   const performedActionBeforeMetadataChange = structuredClone(completedItem.performedActionSnapshot);

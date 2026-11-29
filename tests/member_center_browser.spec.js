@@ -168,6 +168,7 @@ async function mockMemberApi(page, state = {}) {
         : { status: 'ACTIVE', archivedAt: null });
       return respond({ member: value });
     }
+    if (action === 'list-body-measurements') return respond({ measurements: state.measurements || [] });
     if (action === 'get-member-training-context') {
       if (state.contextWait) await state.contextWait;
       if (state.failContext) return respond({ error: state.unauthorizedContext ? 'unauthorized' : 'network_unavailable' }, state.unauthorizedContext ? 401 : 503);
@@ -385,11 +386,19 @@ test('Member Center creates, edits, archives, and restores a member through expl
   const form = page.locator('[data-member-form-dialog]');
   await expect(form).toBeVisible();
   await form.locator('[name="displayName"]').fill('赵同学');
-  await form.locator('[name="primaryGoal"]').fill('提升下肢力量');
-  await form.locator('[name="trainingLevel"]').selectOption('L3');
+  await form.locator('[data-member-goals] summary').click();
+  await form.locator('label:has(input[name="goals"][value="臀腿塑形"])').click();
+  await form.locator('[name="customGoals"]').fill('提升下肢力量');
+  await expect(form.locator('[data-member-goals-summary]')).toHaveText('臀腿塑形、提升下肢力量');
+  await form.locator('label:has(input[name="trainingLevel"][value="L3"])').click();
+  await form.locator('[name="heightCm"]').fill('170');
+  await form.locator('label:has(input[name="healthFlags"][value="膝关节问题"])').click();
   await form.locator('[data-member-form-submit]').click();
   await expect(form).not.toBeVisible();
-  expect(state.calls.some(call => call.action === 'save-member' && call.body.displayName === '赵同学')).toBeTruthy();
+  const created = state.calls.find(call => call.action === 'save-member' && call.body.displayName === '赵同学');
+  expect(created.body.trainingLevel).toBe('L3');
+  expect(created.body.primaryGoal).toBe('臀腿塑形、提升下肢力量');
+  expect(created.body.profileDetails).toMatchObject({ schemaVersion: 1, heightCm: 170, goals: ['臀腿塑形', '提升下肢力量'], healthFlags: ['膝关节问题'], sex: null, age: null });
   await expect(page.locator(`[data-member-row="${CREATED_ID}"]`)).toBeVisible();
   await expect(page.locator('[data-member-count="TOTAL"]')).toHaveText('3');
 

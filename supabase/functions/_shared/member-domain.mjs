@@ -2,7 +2,14 @@ export const CONTRACT_VERSION = 1;
 export const LOAD_PHASES = Object.freeze(['PRIMARY', 'SECONDARY', 'ACCESSORY', 'CORE', 'CONDITIONING']);
 export const NON_LOAD_PHASES = Object.freeze(['FOAM', 'PREP', 'MOBILITY']);
 
-const MEMBER_KEYS = new Set(['schemaVersion', 'id', 'displayName', 'status', 'trainingLevel', 'primaryGoal', 'trainingProfile', 'coachNotes', 'createdAt', 'updatedAt', 'archivedAt']);
+const MEMBER_KEYS = new Set(['schemaVersion', 'id', 'displayName', 'status', 'trainingLevel', 'primaryGoal', 'trainingProfile', 'profileDetails', 'coachNotes', 'createdAt', 'updatedAt', 'archivedAt']);
+// Body and goal details added in profile v2. Every key is optional so older rows stay valid.
+const PROFILE_DETAIL_KEYS = new Set(['schemaVersion', 'sex', 'age', 'heightCm', 'weightKg', 'goals', 'healthFlags', 'weeklySessions', 'phone']);
+export const BODY_METRICS = Object.freeze({
+  weightKg: [20, 300], bodyFatPct: [2, 70], skeletalMuscleKg: [5, 120], waistCm: [30, 200], hipCm: [40, 200],
+  thighCm: [20, 120], upperArmCm: [10, 80], chestCm: [40, 200], restingHr: [30, 220],
+});
+const BODY_MEASUREMENT_KEYS = new Set(['schemaVersion', 'id', 'memberId', 'measuredOn', 'note', 'createdAt', ...Object.keys(BODY_METRICS)]);
 const PROFILE_KEYS = new Set(['schemaVersion', 'experienceLevel', 'movementConstraints', 'preferredEquipment', 'notes']);
 const SESSION_KEYS = new Set(['schemaVersion', 'id', 'memberId', 'sessionDate', 'status', 'templateKey', 'templateVersion', 'levelSnapshot', 'sessionTitle', 'focusSnapshot', 'resolvedSessionSnapshot', 'memberCopyText', 'coachNote', 'createdAt', 'updatedAt', 'completedAt', 'idempotencyKey']);
 const ITEM_KEYS = new Set(['schemaVersion', 'id', 'sessionId', 'phase', 'slotKey', 'sortOrder', 'plannedActionId', 'plannedActionSnapshot', 'performedActionId', 'performedActionSnapshot', 'plannedPrescriptionSnapshot', 'performedPrescription', 'sets', 'reps', 'loadKg', 'rir', 'rpe', 'completed', 'note']);
@@ -95,6 +102,49 @@ function validateTrainingProfile(value, errors) {
   optionalString(value.notes, 'trainingProfile.notes', errors, 2000);
 }
 
+function optionalNumberInRange(value, path, errors, [min, max], integer = false) {
+  if (value === undefined || value === null) return;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) {
+    errors.push(`${path}: expected ${integer ? 'integer' : 'number'} between ${min} and ${max}`);
+  }
+}
+
+function validateProfileDetails(value, errors) {
+  if (value === undefined) return;
+  if (!isRecord(value)) {
+    errors.push('profileDetails: expected object');
+    return;
+  }
+  keysAreKnown(value, PROFILE_DETAIL_KEYS, 'profileDetails', errors);
+  if (value.schemaVersion !== 1) errors.push('profileDetails.schemaVersion: expected 1');
+  if (value.sex !== undefined && value.sex !== null && !['F', 'M'].includes(value.sex)) errors.push('profileDetails.sex: expected F, M or null');
+  optionalNumberInRange(value.age, 'profileDetails.age', errors, [5, 100], true);
+  optionalNumberInRange(value.heightCm, 'profileDetails.heightCm', errors, [80, 250]);
+  optionalNumberInRange(value.weightKg, 'profileDetails.weightKg', errors, BODY_METRICS.weightKg);
+  optionalNumberInRange(value.weeklySessions, 'profileDetails.weeklySessions', errors, [1, 7], true);
+  if (value.goals !== undefined) validateStringList(value.goals, 'profileDetails.goals', errors, { maxItems: 20, maxLength: 40 });
+  if (value.healthFlags !== undefined) validateStringList(value.healthFlags, 'profileDetails.healthFlags', errors, { maxItems: 20, maxLength: 40 });
+  if (value.phone !== undefined && value.phone !== null && (typeof value.phone !== 'string' || !/^[0-9+\- ]{3,30}$/.test(value.phone))) errors.push('profileDetails.phone: invalid phone');
+}
+
+export function validateBodyMeasurement(value) {
+  const errors = [];
+  if (!isRecord(value)) return result(['measurement: expected object']);
+  keysAreKnown(value, BODY_MEASUREMENT_KEYS, 'measurement', errors);
+  if (value.schemaVersion !== 1) errors.push('schemaVersion: expected 1');
+  requiredUuid(value.id, 'id', errors);
+  requiredUuid(value.memberId, 'memberId', errors);
+  if (!validDate(value.measuredOn)) errors.push('measuredOn: expected YYYY-MM-DD');
+  let filled = 0;
+  for (const [key, range] of Object.entries(BODY_METRICS)) {
+    optionalNumberInRange(value[key], key, errors, range, key === 'restingHr');
+    if (value[key] !== undefined && value[key] !== null) filled += 1;
+  }
+  if (!filled) errors.push('measurement: at least one value is required');
+  optionalString(value.note, 'note', errors, 500);
+  return result(errors);
+}
+
 export function validateMember(value) {
   const errors = [];
   if (!isRecord(value)) return result(['member: expected object']);
@@ -107,6 +157,7 @@ export function validateMember(value) {
   optionalString(value.primaryGoal, 'primaryGoal', errors, 240);
   if (typeof value.primaryGoal === 'string' && !value.primaryGoal.length) errors.push('primaryGoal: expected non-empty string or null');
   validateTrainingProfile(value.trainingProfile, errors);
+  validateProfileDetails(value.profileDetails, errors);
   optionalString(value.coachNotes, 'coachNotes', errors);
   if (!validTimestamp(value.createdAt)) errors.push('createdAt: expected ISO timestamp');
   if (!validTimestamp(value.updatedAt)) errors.push('updatedAt: expected ISO timestamp');
@@ -389,6 +440,69 @@ function effectiveActionSnapshot(item) {
   return item.plannedActionSnapshot;
 }
 
+const STAT_BUCKETS = Object.freeze({ A: 'lower', D1: 'lower', B: 'upper', D2: 'upper', C: 'support', SUPPORT: 'support', CORE: 'core' });
+
+function statBucket(item) {
+  const key = String(item.slotKey || '').split('__').pop();
+  if (STAT_BUCKETS[key]) return STAT_BUCKETS[key];
+  return canonicalPhase(item.phase) === 'CORE' ? 'core' : null;
+}
+
+function recordedSets(item) {
+  if (Number.isInteger(item.sets) && item.sets >= 0) return item.sets;
+  const planned = item.plannedPrescriptionSnapshot?.sets;
+  return Number.isInteger(planned) && planned >= 0 ? planned : 0;
+}
+
+function shiftDate(isoDate, days) {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+// Session counts and sets per body area over the last four weeks, and this month's session count.
+function deriveTrainingStats(completed, today) {
+  const since = shiftDate(today, -27), month = today.slice(0, 7);
+  const setsByBucket = { lower: 0, upper: 0, support: 0, core: 0 };
+  let last4Weeks = 0, thisMonth = 0;
+  for (const session of completed) {
+    if (typeof session.sessionDate !== 'string') continue;
+    if (session.sessionDate.slice(0, 7) === month) thisMonth += 1;
+    if (session.sessionDate < since || session.sessionDate > today) continue;
+    last4Weeks += 1;
+    for (const item of asArray(session.items)) {
+      if (item.completed !== true) continue;
+      const bucket = statBucket(item);
+      if (bucket) setsByBucket[bucket] += recordedSets(item);
+    }
+  }
+  return { last4WeeksSessions: last4Weeks, thisMonthSessions: thisMonth, setsByBucket };
+}
+
+// The heaviest recorded load per completed session for the actions trained most often, oldest first.
+function deriveActionProgress(completed, limit = 3, points = 6) {
+  const series = new Map();
+  for (const session of completed) {
+    for (const item of asArray(session.items)) {
+      if (item.completed !== true || !(Number(item.loadKg) > 0)) continue;
+      const snapshot = effectiveActionSnapshot(item);
+      if (!snapshot?.actionId) continue;
+      if (!series.has(snapshot.actionId)) series.set(snapshot.actionId, { actionId: snapshot.actionId, actionNameSnapshot: snapshot.name || snapshot.actionId, byDate: new Map() });
+      const record = series.get(snapshot.actionId), date = session.sessionDate || '';
+      record.byDate.set(date, Math.max(record.byDate.get(date) || 0, Number(item.loadKg)));
+    }
+  }
+  return [...series.values()]
+    .filter(record => record.byDate.size >= 2)
+    .sort((a, b) => b.byDate.size - a.byDate.size || a.actionNameSnapshot.localeCompare(b.actionNameSnapshot))
+    .slice(0, limit)
+    .map(record => ({
+      actionId: record.actionId,
+      actionNameSnapshot: record.actionNameSnapshot,
+      points: [...record.byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-points).map(([sessionDate, loadKg]) => ({ sessionDate, loadKg })),
+    }));
+}
+
 export function deriveMemberTrainingContext(member, sessions, options = {}) {
   const completed = asArray(sessions)
     .filter(session => session && session.status === 'COMPLETED' && validTimestamp(session.completedAt))
@@ -459,6 +573,8 @@ export function deriveMemberTrainingContext(member, sessions, options = {}) {
     recentActions,
     recentPrimaryMuscles,
     actionHistory,
+    actionProgress: deriveActionProgress(completed),
+    stats: { ...deriveTrainingStats(completed, (options.today || options.generatedAt || new Date().toISOString()).slice(0, 10)), totalCompletedSessions: Number.isInteger(options.totalCompleted) ? options.totalCompleted : completed.length },
     generatedAt: options.generatedAt || new Date().toISOString(),
   };
 }

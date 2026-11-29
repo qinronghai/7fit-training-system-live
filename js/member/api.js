@@ -172,7 +172,10 @@
     },
     cancelSession(sessionId,expectedRevision){return request('cancel-session',{method:'POST',body:{sessionId,expectedRevision}});},
     deletePlannedSession(sessionId,expectedRevision){return request('delete-planned-session',{method:'POST',body:{sessionId,expectedRevision}});},
-    getMemberTrainingContext(memberId){return request('get-member-training-context',{query:{memberId}}).then(value=>value.context);},
+    getMemberTrainingContext(memberId){return request('get-member-training-context',{query:{memberId,today:window.V14MemberSnapshots?.localDate?.()}}).then(value=>value.context);},
+    listBodyMeasurements(memberId){return request('list-body-measurements',{query:{memberId}}).then(value=>value.measurements||[]);},
+    saveBodyMeasurement(measurement){return request('save-body-measurement',{method:'POST',body:measurement}).then(value=>value.measurement);},
+    deleteBodyMeasurement(id){return request('delete-body-measurement',{method:'POST',body:{id}});},
   };
 
   window.V14MemberAPI=api;

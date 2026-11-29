@@ -50,6 +50,7 @@ async function mockApi(page) {
     if (action === 'get-member') {
       return respond({ member: { id: MEMBER_ID, displayName: '上课测试会员', status: 'ACTIVE', trainingLevel: 'L2', archivedAt: null, trainingProfile: { movementConstraints: ['肩前侧不适'], preferredEquipment: [] } } });
     }
+    if (action === 'list-body-measurements') return respond({ measurements: [] });
     if (action === 'get-member-training-context') {
       return respond({ context: { schemaVersion: 1, memberId: MEMBER_ID, displayName: '上课测试会员', trainingLevel: 'L2', lastCompletedSession: null, recentSessions: [], recentPatterns: [], recentActions: [], recentPrimaryMuscles: [],
         actionHistory: [{ actionId: 'wotu_xiong_tui', sessionDate: '2026-11-20', sets: 3, reps: '10', loadKg: 16 }] } });

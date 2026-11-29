@@ -6,12 +6,12 @@
   const SESSION_PAGE_SIZE=30;
   const MEMBER_FILTERS=[['ACTIVE','有效会员'],['ARCHIVED','已归档'],['INACTIVE','已停用']];
   let route=null,routeVersion=0,query='',filter='ACTIVE',listVersion=0,detailVersion=0,listTimer=null,formReturnFocus=null,archiveTarget=null,listRows=[],listHasMore=false,listLoadingMore=false,listMoreError=false,listMoreAuthError=false,currentMember=null,currentContext=null,currentSessions=[],timelineHasMore=false,timelineLoading=false,timelineLoadError=false;
-  let listCounts=null,cardObserver=null;
+  let listCounts=null,cardObserver=null,currentMeasurements=[];
 
   function dateLabel(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.replaceAll('-','.'):esc(value||'日期未记录');}
   function statusLabel(status){return ({ACTIVE:'有效会员',INACTIVE:'已停用',PLANNED:'待训练',COMPLETED:'已完成',CANCELLED:'已取消'})[status]||'状态未知';}
   function nextSessionHref(context){const level=/^L[1-4]$/.test(context?.trainingLevel||'')?context.trainingLevel:'L1';return `#/coach/f111?memberId=${encodeURIComponent(context?.memberId||'')}&amp;level=${level}`;}
-  function formMarkup(){return `<dialog class="member-form-dialog" data-member-form-dialog aria-labelledby="member-form-title"><form class="member-form-panel" data-member-form><header class="member-form-head"><div><h2 id="member-form-title">新增会员</h2><p>只记录编排和回看训练所需的信息。</p></div><button type="button" data-member-form-cancel>取消</button></header><div class="member-form-fields"><label>会员姓名<input name="displayName" required maxlength="120" autocomplete="name"></label><label>训练等级<select name="trainingLevel"><option value="">未设置</option><option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option><option value="L4">L4</option></select></label><label>主要训练目标<input name="primaryGoal" maxlength="240" placeholder="例如：提升下肢力量"></label><label>训练经验<select name="experienceLevel"><option value="">未设置</option><option value="BEGINNER">初级</option><option value="INTERMEDIATE">中级</option><option value="ADVANCED">进阶</option></select></label><label>动作限制<textarea name="movementConstraints" rows="2" placeholder="每行一项，例如：膝关节屈曲受限"></textarea></label><label>常用器械<textarea name="preferredEquipment" rows="2" placeholder="每行一项，例如：哑铃"></textarea></label><label>训练备注<textarea name="profileNotes" rows="2" maxlength="2000"></textarea></label><label>教练备注<textarea name="coachNotes" rows="3" maxlength="4000"></textarea></label><p class="member-form-error" data-member-form-error role="alert" hidden></p></div><footer class="member-form-actions"><button type="button" data-member-form-cancel>取消</button><button class="primary" type="submit" data-member-form-submit>保存资料</button></footer></form></dialog>`;}
+  function formMarkup(){return window.V14MemberHome.formMarkup();}
   function archiveMarkup(){return `<dialog class="member-archive-dialog" data-member-archive-dialog aria-labelledby="member-archive-title"><section><h2 id="member-archive-title">归档会员</h2><p data-member-archive-copy>归档后，历史训练记录仍会保留。</p><div class="member-archive-actions"><button type="button" data-member-archive-cancel>取消</button><button type="button" class="danger" data-member-archive-confirm>确认归档</button></div></section></dialog>`;}
 
   function demoLabel(){
@@ -182,21 +182,6 @@
     listTimer=setTimeout(()=>{void loadMemberListPage(version);},delay);
   }
 
-  function contextMarkup(context){
-    const last=context?.lastCompletedSession;
-    if(!last)return '';
-    const patterns=Array.isArray(context.recentPatterns)?context.recentPatterns:[];
-    const actions=Array.isArray(context.recentActions)?context.recentActions:[];
-    const muscles=Array.isArray(context.recentPrimaryMuscles)?context.recentPrimaryMuscles:[];
-    return `<details class="member-recent-context" data-member-trends aria-labelledby="member-recent-title"><summary id="member-recent-title">最近三次训练趋势</summary><div class="member-context-columns"><section><h3>训练模式</h3>${patterns.length?`<ul>${patterns.map(value=>`<li><span>${esc(value.pattern)}</span><b>${value.countLast3} 次</b></li>`).join('')}</ul>`:'<p>暂无模式记录</p>'}</section><section><h3>主要动作</h3>${actions.length?`<ul>${actions.slice(0,4).map(value=>`<li><span>${esc(value.actionNameSnapshot||value.actionId)}</span><b>${value.countLast3} 次</b></li>`).join('')}</ul>`:'<p>暂无动作记录</p>'}</section><section><h3>主要肌群</h3>${muscles.length?`<ul>${muscles.slice(0,4).map(value=>`<li><span>${esc(value.muscle)}</span><b>${value.countLast3} 次</b></li>`).join('')}</ul>`:'<p>暂无肌群记录</p>'}</section></div></details>`;
-  }
-
-  function profileMarkup(member){
-    const profile=member.trainingProfile||{};
-    const list=value=>Array.isArray(value)&&value.length?value.map(esc).join('、'):'未记录';
-    return `<section class="member-profile" data-member-profile aria-labelledby="member-profile-title"><div class="member-section-heading"><div><h2 id="member-profile-title">训练资料</h2></div><button type="button" data-member-edit="${esc(member.id)}">编辑资料</button></div><dl><div><dt>训练等级</dt><dd>${esc(member.trainingLevel||'未设置')}</dd></div><div><dt>训练目标</dt><dd>${esc(member.primaryGoal||'未记录')}</dd></div><div><dt>动作限制</dt><dd>${list(profile.movementConstraints)}</dd></div><div><dt>常用器械</dt><dd>${list(profile.preferredEquipment)}</dd></div>${profile.notes?`<div><dt>训练备注</dt><dd>${esc(profile.notes)}</dd></div>`:''}${member.coachNotes?`<div><dt>教练备注</dt><dd>${esc(member.coachNotes)}</dd></div>`:''}</dl></section>`;
-  }
-
   function timelineMarkup(sessions){
     const rows=Array.isArray(sessions)?sessions:[];
     const canReceiveTraining=canCopySessionToCurrentMember();
@@ -218,20 +203,27 @@
     return `<a class="member-next-session" data-member-next-session href="${nextSessionHref(context)}">${sessions.length||context.lastCompletedSession?'编今天的课':'编第一节课'}</a>`;
   }
 
-  function renderMemberDetail(member,context,sessions,practice,todayPlans){
-    const archived=!!member.archivedAt;
+  function renderMemberDetail(member,context,sessions,practice,todayPlans,measurements){
+    const archived=!!member.archivedAt,H=window.V14MemberHome;
     const last=context.lastCompletedSession;
-    const lastRecord=last?`<p>${dateLabel(last.sessionDate)} · ${esc(last.sessionTitle||last.templateKey)}</p>
-      ${window.V14MemberSessionUI.practiceMarkup(practice,3)}
-      <button type="button" class="member-record-link" data-practice-open data-session-id="${esc(last.id)}">查看完整记录</button>`:'<p data-member-recent-empty>暂无已完成训练</p>';
+    const lastRecord=last?`<p class="mh-sub">${dateLabel(last.sessionDate)} · ${esc(last.sessionTitle||last.templateKey)}</p>
+      ${window.V14MemberSessionUI.practiceMarkup(practice,4)}
+      <button type="button" class="member-record-link" data-practice-open data-session-id="${esc(last.id)}">查看完整记录</button>`:'<p class="mh-sub" data-member-recent-empty>暂无已完成训练</p>';
     const manage=archived?`<button type="button" data-member-restore="${esc(member.id)}">恢复会员</button>`:
       `<button type="button" class="member-archive-action" data-member-archive="${esc(member.id)}">归档</button>`;
+    const today=todayAction(member,context,sessions,todayPlans);
+    const todayDate=window.V14MemberSnapshots?.localDate?.();
     return `<section class="member-center-page member-detail-page" data-member-center-page="detail">
       <a class="member-back-link" href="#/coach/members">返回会员管理</a>
-      <header class="member-detail-heading"><div><h1>${esc(member.displayName)}</h1><p>${archived?'已归档':statusLabel(member.status)}${member.trainingLevel?' · '+esc(member.trainingLevel):''}</p>${demoLabel()}</div>
+      <header class="member-detail-heading"><div><h1>${esc(member.displayName)}</h1><p>${archived?'已归档':statusLabel(member.status)}</p>${demoLabel()}${H.heroMarkup(member,context,todayDate)}</div>
         <details class="member-more"><summary>更多操作</summary>${manage}</details></header>
-      <section class="member-last-practice" data-member-recent-context><h2>上次实练</h2>${lastRecord}${todayAction(member,context,sessions,todayPlans)}</section>
-      ${contextMarkup(context)}${profileMarkup(member)}${timelineMarkup(sessions)}${formMarkup()}${archiveMarkup()}</section>`;
+      ${today?`<section class="mh-card mh-today" aria-labelledby="mh-today-title"><p class="vb-label">今天的课</p><h2 id="mh-today-title">${todayPlans.length===1?esc(todayPlans[0].sessionTitle||todayPlans[0].templateKey||'今天的课'):todayPlans.length>1?`今天有 ${todayPlans.length} 节课`:'今天还没排课'}</h2>${today}</section>`:''}
+      ${archived?'':H.notesMarkup(member)}
+      <section class="member-last-practice mh-card" data-member-recent-context aria-labelledby="mh-last-title"><h2 id="mh-last-title">上次练了什么</h2>${lastRecord}</section>
+      ${H.progressMarkup(context)}${H.bodyMarkup(member,measurements)}${H.weeksMarkup(context)}
+      ${timelineMarkup(sessions)}
+      <button type="button" class="mh-card mh-profile-row" data-member-profile data-member-edit="${esc(member.id)}"><span><b>资料</b><small>等级、训练目标、身体情况、注意事项、备注</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      ${formMarkup()}${archiveMarkup()}</section>`;
   }
 
   function renderDetailShell(){
@@ -258,15 +250,17 @@
   async function loadDetail(root){
     const version=++detailVersion,memberId=route?.memberId;
     try{
-      const [member,context,sessions]=await Promise.all([
+      const [member,context,sessions,measurements]=await Promise.all([
         window.V14MemberAPI.getMember(memberId),
         window.V14MemberAPI.getMemberTrainingContext(memberId),
         loadSessions(memberId),
+        window.V14MemberAPI.listBodyMeasurements?.(memberId).catch(()=>[])||[],
       ]);
       const [practice,todayPlans]=await Promise.all([window.V14MemberSessionUI.lastPractice(context),todaySessions(memberId,sessions)]);
       if(version!==detailVersion||route?.page!=='member-detail'||route.memberId!==memberId)return;
       currentMember=member;currentContext=context;currentSessions=sessions;timelineHasMore=sessions.length===SESSION_PAGE_SIZE;timelineLoading=false;timelineLoadError=false;
-      root.innerHTML=renderMemberDetail(member,context,sessions,practice,todayPlans);
+      currentMeasurements=measurements;
+      root.innerHTML=renderMemberDetail(member,context,sessions,practice,todayPlans,measurements);
       bindDialogClose(root);
     }catch(error){
       if(version!==detailVersion)return;
@@ -476,39 +470,23 @@
     if(!dialog||!form)return;
     formReturnFocus=trigger||document.activeElement;
     form.reset();
-    dialog.querySelector('#member-form-title').textContent=member?'编辑训练资料':'新增会员';
+    dialog.querySelector('#member-form-title').textContent=member?'资料':'新增会员';
     dialog.querySelector('[data-member-form-submit]').textContent=member?'保存修改':'保存资料';
-    const profile=member?.trainingProfile||{};
-    form.elements.displayName.value=member?.displayName||'';
-    form.elements.trainingLevel.value=member?.trainingLevel||'';
-    form.elements.primaryGoal.value=member?.primaryGoal||'';
-    form.elements.experienceLevel.value=profile.experienceLevel||'';
-    form.elements.movementConstraints.value=(profile.movementConstraints||[]).join('\n');
-    form.elements.preferredEquipment.value=(profile.preferredEquipment||[]).join('\n');
-    form.elements.profileNotes.value=profile.notes||'';
-    form.elements.coachNotes.value=member?.coachNotes||'';
+    window.V14MemberHome.fillForm(form,member);
     form.dataset.memberId=member?.id||'';
     dialog.querySelector('[data-member-form-error]').hidden=true;
     dialog.showModal();
     form.elements.displayName.focus();
   }
 
-  function splitLines(value){return String(value||'').split(/\r?\n/).map(item=>item.trim()).filter(Boolean);}
 
   async function saveForm(form,root,rerender){
     const dialog=root.querySelector('[data-member-form-dialog]'),errorNode=dialog.querySelector('[data-member-form-error]'),button=dialog.querySelector('[data-member-form-submit]');
     const startedRouteVersion=routeVersion;
-    const movementConstraints=splitLines(form.elements.movementConstraints.value),preferredEquipment=splitLines(form.elements.preferredEquipment.value);
-    const invalidList=movementConstraints.length>40||movementConstraints.some(value=>value.length>240)||preferredEquipment.length>80||preferredEquipment.some(value=>value.length>120);
-    if(invalidList){errorNode.textContent='动作限制最多 40 项且每项不超过 240 字；常用器械最多 80 项且每项不超过 120 字。';errorNode.hidden=false;return;}
-    const payload={
-      id:form.dataset.memberId||undefined,
-      displayName:form.elements.displayName.value.trim(),
-      trainingLevel:form.elements.trainingLevel.value||null,
-      primaryGoal:form.elements.primaryGoal.value.trim()||null,
-      trainingProfile:{schemaVersion:1,experienceLevel:form.elements.experienceLevel.value||null,movementConstraints,preferredEquipment,notes:form.elements.profileNotes.value.trim()||null},
-      coachNotes:form.elements.coachNotes.value.trim()||null,
-    };
+    const read=window.V14MemberHome.readForm(form);
+    if(read.error){errorNode.textContent=read.error;errorNode.hidden=false;return;}
+    if(!read.displayName){errorNode.textContent='请填写会员姓名。';errorNode.hidden=false;form.elements.displayName.focus();return;}
+    const payload={id:form.dataset.memberId||undefined,...read};
     button.disabled=true;button.textContent='正在保存…';errorNode.hidden=true;
     try{
       await window.V14MemberAPI.saveMember(payload);
@@ -519,7 +497,7 @@
       if(route?.page==='member-list')scheduleListLoad(0);
     }catch(error){
       if(error?.status===401)errorNode.innerHTML=`${staffRecoveryMarkup()}`;
-      else errorNode.textContent=error?.code==='invalid_member'?'会员资料未通过校验，请检查姓名和每项信息的长度。':'保存失败，请检查网络后重试。';
+      else errorNode.textContent=error?.code==='invalid_member'?'会员资料未通过校验，请检查各项内容。':'保存失败，请检查网络后重试。';
       errorNode.hidden=false;
     }finally{button.disabled=false;button.textContent=form.dataset.memberId?'保存修改':'保存资料';}
   }
@@ -576,6 +554,7 @@
     if(target.matches('[data-member-archive-confirm]')){void archiveMember(root,rerender);return;}
     if(target.matches('[data-member-restore]')){void restoreMember(target.dataset.memberRestore,rerender);return;}
     if(target.matches('[data-member-retry]')){scheduleListLoad(0);return;}
+    if(target.matches('[data-member-body-open],[data-member-body-add]')){if(currentMember)window.V14MemberBodyUI?.open?.({member:currentMember,measurements:currentMeasurements,focusForm:target.matches('[data-member-body-add]'),onChanged:()=>route?.page==='member-detail'?loadDetail(root):undefined});return;}
     if(target.matches('[data-member-copy-device]')){void copyDeviceCode(target);return;}
     if(target.matches('[data-member-load-more-members]')){loadMoreMembers();return;}
     if(target.matches('[data-member-detail-retry]')){void loadDetail(root);return;}
@@ -592,7 +571,7 @@
       root.dataset.memberCenterBound='1';
       document.getElementById('member-directory-create').addEventListener('click',event=>openForm(null,event.currentTarget,root));
       root.addEventListener('click',event=>handleClick(event,root,rerender));
-      root.addEventListener('input',event=>{if(event.target.matches('[data-member-search]'))scheduleListLoad();});
+      root.addEventListener('input',event=>{if(event.target.matches('[data-member-search]'))scheduleListLoad();if(event.target.matches('input[name="goals"],input[name="customGoals"]'))window.V14MemberHome.syncGoalSummary(event.target.form);});
       root.addEventListener('submit',event=>{
         const auth=event.target.closest('[data-member-device-auth]');
         if(auth){event.preventDefault();void authorizeDevice(auth);return;}
