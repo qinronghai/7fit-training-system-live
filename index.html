@@ -13,6 +13,7 @@
 <link href="assets/violet-bangle.css" rel="stylesheet"/>
 <link href="assets/class-mode.css" rel="stylesheet"/>
 <link href="assets/member-home.css" rel="stylesheet"/>
+<link href="assets/global.css" rel="stylesheet"/>
 <link href="assets/7fit-logo-official.jpeg" rel="icon" type="image/jpeg"/>
 <link href="assets/manifest.webmanifest" rel="manifest"/>
 <link href="assets/icons/7fit-180.png" rel="apple-touch-icon"/>
@@ -55,7 +56,8 @@
 </button>
 </div>
 </header>
-<main aria-live="polite" id="app-main" tabindex="-1"></main>
+<p class="offline-banner" id="offline-banner" role="status" hidden>网络已断开，恢复后再操作；已填的上课记录会保存在手机上</p>
+<main aria-live="polite" id="app-main" tabindex="-1"><div class="app-splash" id="app-splash"><span class="vb-spinner" aria-hidden="true"></span><b>7Fit</b><span>正在打开…</span></div></main>
 </section>
 </div>
 <nav aria-label="移动端主导航" class="mobile-nav" id="mobile-nav">
@@ -105,8 +107,10 @@
 <script src="js/coach/saved-sessions.js"></script>
 <script src="js/coach/favorites.js"></script>
 <script src="js/member/api.js"></script>
+<script src="js/member/queue.js"></script>
 <script src="js/member/session.js"></script>
 <script src="js/member/record.js"></script>
+<script src="js/member/action-picker.js"></script>
 <script src="js/member/class-mode.js"></script>
 <script src="js/member/home.js"></script>
 <script src="js/member/body.js"></script>
@@ -155,6 +159,7 @@
 <script src="js/views-coach.js"></script>
 <script src="js/views-system.js"></script>
 <script src="js/views-rules.js"></script>
+<script src="js/action-tags.js"></script>
 <script src="js/views-library.js"></script>
 <script src="js/content-review.js"></script>
 <script src="js/views-maintenance.js"></script>

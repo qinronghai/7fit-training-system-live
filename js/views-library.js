@@ -6,12 +6,15 @@
   const S=()=>window.V15TemplateSearch;
   const F=()=>window.V15Favorites;
   let filters={q:'',templateId:'',kind:'',pattern:'',tier:'',zone:'',equipment:'',category:'',status:''};
+  // Body part and function narrow the action results; both come from V14ActionTags.
+  let tagFilter={part:'',role:''};
+  const TAGS=()=>window.V14ActionTags;
 
   function uniq(key){return [...new Set(Object.values(D().actions||{}).map(a=>a[key]).filter(Boolean))].sort();}
   function opts(values,label){return `<option value="">${label}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');}
   function templateOpts(){
     const rows=S()?.activeTemplateOptions?.()||[];
-    return '<option value="">全部 Template</option>'+rows.map(row=>`<option value="${esc(row.id)}">${esc(row.shortName)}｜${esc(row.label)}</option>`).join('');
+    return '<option value="">全部模板</option>'+rows.map(row=>`<option value="${esc(row.id)}">${esc(row.shortName)}｜${esc(row.label)}</option>`).join('');
   }
   function kindOpts(){
     return '<option value="">全部结果</option><option value="action">动作</option><option value="session">编课 / 模板</option>';
@@ -24,7 +27,22 @@
   function searchResults(f=filters){
     const service=S();
     if(!service)return [];
-    return service.search(searchOptions(f));
+    const results=service.search(searchOptions(f));
+    if(!tagFilter.part&&!tagFilter.role)return results;
+    return results.filter(entry=>entry.kind==='action'&&D().actions?.[entry.id]&&TAGS()?.matches(D().actions[entry.id],tagFilter));
+  }
+
+  function tagChips(){
+    const T=TAGS();
+    if(!T)return '';
+    const row=(key,label,values)=>`<div class="library-tag-row" role="group" aria-label="${label}">${['',...values].map(value=>`<button type="button" data-library-${key}="${esc(value)}" aria-pressed="${tagFilter[key]===value}">${esc(value||`全部${label}`)}</button>`).join('')}</div>`;
+    return `<div class="library-tags">${row('part','部位',T.PARTS)}${row('role','功能',T.ROLES)}</div>`;
+  }
+
+  function actionTags(id){
+    const tags=TAGS()?.tagsFor(id);
+    if(!tags)return '';
+    return `<span class="library-action-tags">${tags.parts.map(part=>`<i>${esc(part)}</i>`).join('')}${tags.roles.map(role=>`<i class="role">${esc(role)}</i>`).join('')}</span>`;
   }
 
   function filterActions(f=filters){
@@ -48,13 +66,13 @@
     const favorite=favoriteButton(entry);
     if(entry.kind==='action'){
       return `<div class="search-result-wrap"><button class="action-row search-result-row" type="button" data-search-result-id="${esc(entry.id)}" data-search-result-kind="action">
-        <div><b>${esc(entry.title)}</b><span>${esc(entry.subtitle||'动作')}</span><div class="search-template-chips">${templateChips(entry)}</div></div>
-        <div class="action-row-meta"><span>动作</span><small>查看详情</small></div>
+        <div><b>${esc(entry.title)}</b><span>${esc(entry.subtitle||'动作')}</span>${actionTags(entry.id)}</div>
+        <div class="action-row-meta"><small>详情 ›</small></div>
       </button>${favorite}</div>`;
     }
     return `<div class="search-result-wrap"><a class="action-row search-result-row search-session-row" href="${esc(entry.href)}" data-search-result-id="${esc(entry.id)}" data-search-result-kind="${esc(entry.kind)}">
       <div><b>${esc(entry.title)}</b><span>${esc(entry.subtitle||'编课入口')}</span><div class="search-template-chips">${templateChips(entry)}</div></div>
-      <div class="action-row-meta"><span>编课</span><small>进入 Composer</small></div>
+      <div class="action-row-meta"><span>编课</span><small>去编课 ›</small></div>
     </a>${favorite}</div>`;
   }
 
@@ -92,20 +110,23 @@
   function render(){
     const zones=uniq('zone').concat(uniq('routeLabel').filter(x=>!uniq('zone').includes(x)));
     const items=searchResults();
-    return `<section class="view-hero compact"><span class="eyebrow">TEMPLATE-AWARE SEARCH</span><h1>动作与编课搜索</h1><p>统一搜索 Action、F111 组合、Body Family/Role、Conditioning Family/Protocol 与 HYROX Session；搜索只负责发现与跳转，课程合法性仍由各 Template Resolver 决定。</p></section>
+    return `<section class="view-hero compact library-hero"><span class="eyebrow">动作库</span><h1>找动作</h1><p>按名字、器材搜索，或按部位、功能筛选。</p></section>
       <section class="section-card">
         <div class="library-controls template-search-controls">
-          <input id="action-search" aria-label="搜索动作与编课" type="search" maxlength="${S().MAX_QUERY_LENGTH}" placeholder="搜索动作 / 肌群 / 器械 / Family / Protocol" value="${esc(S().normalizeQuery(filters.q))}">
+          <input id="action-search" aria-label="搜索动作与编课" type="search" maxlength="${S().MAX_QUERY_LENGTH}" placeholder="搜动作名、器材、肌群" value="${esc(S().normalizeQuery(filters.q))}">
           <select aria-label="模板筛选" data-filter="templateId">${templateOpts()}</select>
           <select aria-label="结果类型筛选" data-filter="kind">${kindOpts()}</select>
+        </div>
+        ${tagChips()}
+        <details class="library-more-filters"><summary>更多筛选</summary><div class="library-controls library-more-grid">
           <select aria-label="动作模式筛选" data-filter="pattern">${opts(uniq('pattern'),'全部模式')}</select>
-          <select aria-label="动作层级筛选" data-filter="tier">${opts(uniq('tier'),'全部 V1.1 层级')}</select>
-          <select aria-label="区域与路由筛选" data-filter="zone">${opts(zones,'全部区域 / 路由')}</select>
+          <select aria-label="动作层级筛选" data-filter="tier">${opts(uniq('tier'),'全部层级')}</select>
+          <select aria-label="区域与路由筛选" data-filter="zone">${opts(zones,'全部区域')}</select>
           <select aria-label="器械筛选" data-filter="equipment">${opts(uniq('equipment'),'全部器械')}</select>
           <select aria-label="类别筛选" data-filter="category">${opts(uniq('category'),'全部类别')}</select>
           <select aria-label="编排状态筛选" data-filter="status">${opts(uniq('status'),'全部编排状态')}</select>
-        </div>
-        <div class="library-result-head"><b id="library-count">${items.length} 个结果</b><span>动作打开详情；编课结果进入当前合法 Composer Context</span></div>
+        </div></details>
+        <div class="library-result-head"><b id="library-count">${items.length} 个结果</b><span>点动作看详情</span></div>
         <div id="action-results" class="action-results template-search-results">${resultsHtml(items)}</div>
       </section>`;
   }
@@ -143,6 +164,13 @@
         rerender();
       });
     }
+
+    document.querySelectorAll('[data-library-part],[data-library-role]').forEach(button=>button.addEventListener('click',()=>{
+      const key=button.matches('[data-library-part]')?'part':'role';
+      tagFilter[key]=button.dataset[key==='part'?'libraryPart':'libraryRole'];
+      document.querySelectorAll(`[data-library-${key}]`).forEach(other=>other.setAttribute('aria-pressed',String(other===button)));
+      rerender();
+    }));
 
     document.querySelectorAll('[data-filter]').forEach(select=>{
       const key=select.dataset.filter;

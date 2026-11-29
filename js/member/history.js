@@ -10,7 +10,7 @@
 
   const modeName=key=>window.V14_DATA?.composer?.lowerModes?.[key]?.name||window.V14_DATA?.composer?.upperModes?.[key]?.name||key;
   const today=()=>window.V14MemberSnapshots?.localDate?.()||new Date().toISOString().slice(0,10);
-  const shortDate=value=>`${Number(String(value).slice(5,7))}.${Number(String(value).slice(8,10))}`;
+  const shortDate=value=>window.V14MemberQueue?.isPlaceholder?.(value)?'未定':`${Number(String(value).slice(5,7))}.${Number(String(value).slice(8,10))}`;
 
   function coverage(){
     const since=new Date(`${today()}T00:00:00Z`);since.setUTCDate(since.getUTCDate()-55);
@@ -47,12 +47,12 @@
     const visible=state.sessions.filter(session=>state.filter==='ALL'||session.status===state.filter);
     const months=new Map();
     for(const session of visible){
-      const key=String(session.sessionDate).slice(0,7);
+      const key=window.V14MemberQueue?.isPlaceholder?.(session.sessionDate)?'queue':String(session.sessionDate).slice(0,7);
       if(!months.has(key))months.set(key,[]);
       months.get(key).push(session);
     }
     const status={COMPLETED:'已完成',PLANNED:'待上课',CANCELLED:'已取消'};
-    const groups=[...months].map(([month,rows])=>`<p class="history-month">${Number(month.slice(5,7))} 月 · ${rows.filter(row=>row.status==='COMPLETED').length} 节</p>${rows.map(session=>`<button type="button" class="history-row${session.status==='CANCELLED'?' muted':''}" data-history-open="${esc(session.id)}"><b>${shortDate(session.sessionDate)}</b><span>${esc(String(session.sessionTitle||session.templateKey||'训练课程').split('｜').pop())}</span><em>${status[session.status]||''}</em></button>`).join('')}`).join('');
+    const groups=[...months].map(([month,rows])=>`<p class="history-month">${month==='queue'?`待上课 · ${rows.length} 节`:`${Number(month.slice(5,7))} 月 · ${rows.filter(row=>row.status==='COMPLETED').length} 节`}</p>${rows.map(session=>`<button type="button" class="history-row${session.status==='CANCELLED'?' muted':''}" data-history-open="${esc(session.id)}"><b>${shortDate(session.sessionDate)}</b><span>${esc(String(session.sessionTitle||session.templateKey||'训练课程').split('｜').pop())}</span><em>${status[session.status]||''}</em></button>`).join('')}`).join('');
     return `<section class="history-card"><div class="history-chips" role="group" aria-label="筛选">${FILTERS.map(([id,label])=>`<button type="button" data-history-filter="${id}" aria-pressed="${state.filter===id}">${label}</button>`).join('')}</div>
       ${groups||'<p class="history-muted">没有符合的记录</p>'}${state.hasMore?'<p class="history-muted">只显示最近 100 节</p>':''}</section>`;
   }
@@ -86,7 +86,7 @@
   async function open({member,context,onChanged}={}){
     const root=ensureDialog();
     state={member,context,onChanged,sessions:[],filter:'ALL',action:null,hasMore:false};
-    root.innerHTML='<p class="history-loading">正在读取训练记录…</p>';
+    root.innerHTML='<p class="history-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在读取训练记录…</p>';
     if(!root.open)root.showModal();
     try{
       const sessions=await window.V14MemberAPI.listSessions(member.id,{limit:100});

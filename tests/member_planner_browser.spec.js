@@ -100,7 +100,10 @@ test('a package queues numbered classes in order and the next one takes the day 
   await plan.locator('[data-pack-save]').click();
   await expect(plan).not.toBeVisible({ timeout: 20000 });
   expect(state.saved.map(session => session.sessionTitle.split('｜')[0])).toEqual(['第 1/8 节', '第 2/8 节', '第 3/8 节', '第 4/8 节', '第 5/8 节', '第 6/8 节', '第 7/8 节', '第 8/8 节（复测）']);
-  expect(state.saved.map(session => session.sessionDate)).toEqual(Array.from({ length: 8 }, (_, index) => localDate(index)));
+  // Undated queue slots: consecutive far-future placeholder days that only carry the order.
+  const dates = state.saved.map(session => session.sessionDate);
+  expect(dates[0]).toBe('2090-06-01');
+  expect(dates.every((date, index) => index === 0 || Date.parse(date) - Date.parse(dates[index - 1]) === 86400000)).toBeTruthy();
   expect(state.saved.some(session => session.sessionTitle.includes('下肢拉')), 'health flags never remove patterns on their own').toBeTruthy();
   for (let index = 1; index < 8; index += 1) {
     const [lower] = state.saved[index].sessionTitle.split('｜')[1].split(' + ');
@@ -108,7 +111,9 @@ test('a package queues numbered classes in order and the next one takes the day 
     expect(lower).not.toBe(previous);
   }
   await expect(page.locator('.mh-today h2')).toContainText('第 1/8 节');
-  await expect(page.locator('.mh-today .vb-label')).toContainText('还排了 7 节');
+  await expect(page.locator('.mh-today .vb-label')).toContainText('共排了 8 节');
+  await expect(page.locator('[data-member-queue] li')).toHaveCount(8);
+  await expect(page.locator('[data-member-queue] li').first()).toContainText('未定日期');
 
   // Class 2 is dated tomorrow; starting it today moves it to today.
   const second = state.sessions.find(session => session.sessionTitle.startsWith('第 2/8 节'));

@@ -53,7 +53,8 @@
   function freshEntry(item){
     if(item.phase==='PREP')return {done:false};
     const dose=plannedDose(item),last=historyFor(itemAction(item).id);
-    const load=last&&Number(last.loadKg)>0?Number(last.loadKg):0;
+    // No recorded load yet: leave it empty so the coach fills set 1, instead of starting from 0.
+    const load=last&&Number(last.loadKg)>0?Number(last.loadKg):null;
     return {sets:Array.from({length:dose.sets},()=>({reps:dose.reps,load,done:false}))};
   }
 
@@ -94,9 +95,10 @@
   }
 
   function stepper(kind,index,value,label,unit){
-    return `<div class="class-mode-stepper" role="group" aria-label="第 ${index+1} 组${label}">
+    const empty=value===null||value===undefined||value==='';
+    return `<div class="class-mode-stepper${empty?' empty':''}" role="group" aria-label="第 ${index+1} 组${label}">
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="-1" aria-label="${label}减少">−</button>
-      <input type="number" inputmode="decimal" min="0" step="any" value="${esc(value)}" data-class-input="${kind}" data-class-set="${index}" aria-label="第 ${index+1} 组${label}"><span>${esc(unit)}</span>
+      <input type="number" inputmode="decimal" min="0" step="any" value="${empty?'':esc(value)}" placeholder="${index===0?'填':''}" data-class-input="${kind}" data-class-set="${index}" aria-label="第 ${index+1} 组${label}"><span>${esc(unit)}</span>
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="1" aria-label="${label}增加">+</button>
     </div>`;
   }
@@ -120,11 +122,10 @@
       ${step?stepper('load',index,set.load,'重量','kg'):''}
       <button type="button" class="class-mode-check" data-class-done="${index}" aria-pressed="${set.done}" aria-label="第 ${index+1} 组${set.done?'已完成，点按撤销':'完成'}">✓</button>
     </li>`).join('');
-    const candidates=H().replacementCandidates(item);
-    const swap=candidates.length?`<label class="class-mode-swap"><span>换动作</span><select data-class-swap><option value="">按计划：${esc(H().plannedName(item))}</option>${candidates.map(candidate=>`<option value="${esc(candidate.id)}"${entry.replacementId===candidate.id?' selected':''}>${esc(candidate.name)}</option>`).join('')}</select></label>`:'';
+    const swap=`<button type="button" class="class-mode-swap-open" data-class-swap-open>换动作${entry.replacementId?`<small>计划是 ${esc(H().plannedName(item))}</small>`:''}</button>`;
     const columns=`<div class="class-mode-set class-mode-set-labels" aria-hidden="true"><span></span><span>${dose.unit==='秒'?'秒':dose.unit==='米'?'米':'次数'}</span>${step?`<span>kg · 每次 ${step}</span>`:''}<span>完成</span></div>`;
     return `${head}${lastLine}${limits}<div class="class-mode-sets-wrap${step?'':' no-load'}">${columns}<ol class="class-mode-sets">${rows}</ol></div>
-      <div class="class-mode-set-tools"><button type="button" data-class-add-set>+ 加一组</button>${entry.sets.length>1?'<button type="button" data-class-remove-set>− 减一组</button>':''}</div>${swap}`;
+      <div class="class-mode-set-tools"><button type="button" data-class-same>后面各组同上</button><button type="button" data-class-add-set>+ 加一组</button>${entry.sets.length>1?'<button type="button" data-class-remove-set>− 减一组</button>':''}</div>${swap}`;
   }
 
   function summaryLine(item){
@@ -182,6 +183,7 @@
   }
 
   function goNext(){
+    state.lastEdited=null;
     if(state.index===state.items.length-1){state.summary=true;stopRest();}
     else state.index+=1;
     saveDraft();render();dialog.querySelector('[data-class-card]')?.scrollIntoView?.({block:'start'});
@@ -189,7 +191,7 @@
   function goPrev(){
     if(state.summary){state.summary=false;render();return;}
     if(state.index===0)return;
-    state.index-=1;saveDraft();render();
+    state.index-=1;state.lastEdited=null;saveDraft();render();
   }
 
   // A horizontal swipe on the card turns the page: left for the next action, right for the previous one.
@@ -206,20 +208,38 @@
     if(dx<0&&!state.summary)goNext();else if(dx>0)goPrev();
   }
 
+  function openPicker(){
+    const item=state.items[state.index],entry=currentEntry(),snapshot=item.plannedActionSnapshot||{},planned=catalog()[item.plannedActionId]||{};
+    window.V14ActionPicker.open({
+      planned:{id:item.plannedActionId,name:H().plannedName(item),pattern:snapshot.pattern||planned.pattern,tier:planned.tier||snapshot.level},
+      current:entry.replacementId||item.plannedActionId,
+      candidates:H().replacementCandidates(item),
+      onPick:id=>{
+        if(!state)return;
+        entry.replacementId=id===item.plannedActionId?undefined:id;
+        const last=historyFor(itemAction(item,entry).id);
+        entry.sets.forEach(set=>{if(!set.done)set.load=last&&Number(last.loadKg)>0?Number(last.loadKg):null;});
+        saveDraft();render();
+      },
+    });
+  }
+
+  // Editing a set carries the new value to every later set that is not ticked yet.
+  function setValue(index,kind,value){
+    const sets=currentEntry().sets;
+    if(!sets[index])return;
+    sets[index][kind]=value;state.lastEdited=index;
+    sets.forEach((other,position)=>{if(position>index&&!other.done)other[kind]=value;});
+  }
+
   function currentEntry(){return state.entries[state.items[state.index].id];}
 
   function handleChange(event){
     const target=event.target;
-    if(target.matches('[data-class-swap]')){
-      const entry=currentEntry(),item=state.items[state.index];
-      entry.replacementId=target.value||undefined;
-      const last=historyFor(itemAction(item,entry).id);
-      if(last&&Number(last.loadKg)>0)entry.sets.forEach(set=>{if(!set.done)set.load=Number(last.loadKg);});
-      saveDraft();render();return;
-    }
+
     if(target.matches('[data-class-input]')){
-      const set=currentEntry().sets[Number(target.dataset.classSet)],value=Number(target.value);
-      if(set&&Number.isFinite(value)&&value>=0){set[target.dataset.classInput]=value;saveDraft();}
+      const index=Number(target.dataset.classSet),raw=target.value.trim(),value=Number(raw);
+      if(raw===''||(Number.isFinite(value)&&value>=0)){setValue(index,target.dataset.classInput,raw===''?null:value);saveDraft();render();}
     }
   }
 
@@ -227,7 +247,8 @@
     const target=event.target.closest('button');
     if(!target||!state)return;
     if(target.matches('[data-class-exit]')){dialog.close();return;}
-    if(target.matches('[data-class-jump]')){state.summary=false;state.index=Number(target.dataset.classJump);saveDraft();render();return;}
+    if(target.matches('[data-class-swap-open]')){openPicker();return;}
+    if(target.matches('[data-class-jump]')){state.summary=false;state.lastEdited=null;state.index=Number(target.dataset.classJump);saveDraft();render();return;}
     if(target.matches('[data-class-prev]')){goPrev();return;}
     if(target.matches('[data-class-next]')){goNext();return;}
     if(target.matches('[data-class-back-to-list]')){state.summary=false;render();return;}
@@ -246,16 +267,24 @@
       const set=entry.sets[Number(target.dataset.classSet)],kind=target.dataset.classStep,delta=Number(target.dataset.classDelta);
       if(!set)return;
       const item=state.items[state.index],size=kind==='load'?weightStep(itemAction(item,entry).equipment):(plannedDose(item).unit==='秒'?5:1);
-      set[kind]=Math.max(0,Math.round((Number(set[kind]||0)+delta*size)*100)/100);
+      const base=set[kind]===null||set[kind]===undefined?(delta>0?0:size):Number(set[kind]);
+      setValue(Number(target.dataset.classSet),kind,Math.max(0,Math.round((base+delta*size)*100)/100));
       saveDraft();render();return;
     }
     if(target.matches('[data-class-done]')){
       const set=entry.sets[Number(target.dataset.classDone)];
       if(!set)return;
       set.done=!set.done;
+      // A ticked set hands its numbers to the next set still to do.
+      if(set.done){const next=entry.sets.find((other,index)=>index>Number(target.dataset.classDone)&&!other.done);if(next){next.reps=set.reps;next.load=set.load;}}
       saveDraft();render();
       if(set.done)startRest();else stopRest();
       return;
+    }
+    if(target.matches('[data-class-same]')){
+      const source=entry.sets[state.lastEdited??0]||entry.sets[0];
+      entry.sets.forEach((other,index)=>{if(index>(state.lastEdited??0)&&!other.done){other.reps=source.reps;other.load=source.load;}});
+      saveDraft();render();return;
     }
     if(target.matches('[data-class-add-set]')){const previous=entry.sets[entry.sets.length-1]||{reps:10,load:0};entry.sets.push({reps:previous.reps,load:previous.load,done:false});saveDraft();render();return;}
     if(target.matches('[data-class-remove-set]')){if(entry.sets.length>1)entry.sets.pop();saveDraft();render();}
@@ -301,7 +330,7 @@
   async function open(sessionId,trigger,changed){
     const root=ensureDialog(),version=++openVersion;
     onChanged=changed||null;busy=false;state=null;
-    root.querySelector('[data-class-body]').innerHTML='<p class="class-mode-loading">正在打开今天的课…</p>';
+    root.querySelector('[data-class-body]').innerHTML='<p class="class-mode-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在打开这节课…</p>';
     if(!root.open)root.showModal();
     try{
       const data=await window.V14MemberAPI.getSession(sessionId);

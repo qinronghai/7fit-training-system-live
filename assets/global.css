@@ -1,0 +1,67 @@
+/* App-wide states: first-load splash, spinners, skeletons, errors, offline, and the theme toggle on phones. */
+
+.app-splash{display:grid;place-content:center;justify-items:center;gap:8px;min-height:60vh;color:var(--vb-ink-2);font-size:14px}
+.app-splash b{color:var(--vb-band-violet);font-size:28px;font-weight:var(--vb-weight-heavy)}
+
+.vb-spinner{display:inline-block;flex:0 0 auto;width:18px;height:18px;border:2.5px solid var(--vb-hairline);border-top-color:var(--vb-band-violet);border-radius:50%;animation:vb-spin .8s linear infinite}
+.app-splash .vb-spinner{width:28px;height:28px;border-width:3px}
+@keyframes vb-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.vb-spinner{animation-duration:2.4s}}
+.vb-loading{display:flex!important;align-items:center;gap:10px;margin:0;padding:16px 4px;color:var(--vb-ink-2);font-size:14px}
+.class-mode-loading.vb-loading,.history-loading.vb-loading{justify-content:center;min-height:50vh}
+
+.vb-skeleton-grid,.vb-skeleton-stack{display:grid;gap:10px}
+.vb-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vb-skeleton-grid i,.vb-skeleton-stack i{display:block;height:92px;border-radius:var(--vb-radius-sheet);background:linear-gradient(90deg,var(--vb-well) 0%,var(--vb-sheet) 50%,var(--vb-well) 100%);background-size:200% 100%;animation:vb-shimmer 1.4s ease-in-out infinite}
+.vb-skeleton-stack i:first-child{height:150px}
+@keyframes vb-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+.member-results:has(.member-directory-list,.member-state-empty,.member-state-error,.member-device-auth) .vb-skeleton-grid{display:none}
+
+/* One error card everywhere, with a clear retry. */
+.member-state-error,.member-load-more-error{padding:18px 16px!important;border:0!important;border-radius:var(--vb-radius-sheet);background:var(--vb-sheet);box-shadow:0 10px 30px -22px rgba(138,60,230,.35)}
+.member-state-error p{margin:0 0 10px!important;color:var(--vb-ink)!important;font-size:15px!important;font-weight:var(--vb-weight-bold)}
+.member-state-error button{min-height:44px!important;padding:0 18px!important;border:0!important;border-radius:12px!important;background:var(--vb-band-violet)!important;color:#fff!important;font-size:15px!important}
+.member-detail-page>.member-state-error{margin-top:12px}
+
+.offline-banner{position:sticky;top:0;z-index:60;margin:0;padding:8px 14px;background:var(--vb-seal);color:#fff;font-size:13px;text-align:center}
+.offline-banner[hidden]{display:none}
+
+/* The theme toggle sits at the right of the top bar on every page. */
+@media(max-width:979px){
+  .topbar .topbar-actions{display:flex!important;align-items:center;gap:8px;margin-left:auto}
+  .topbar .topbar-actions .quick-library{display:none!important}
+  .topbar .topbar-actions #member-directory-create[hidden]{display:none!important}
+  .topbar .theme-toggle:not([hidden]){width:40px;height:40px}
+}
+
+/* Dark mode: form fields that still had light backgrounds. */
+:root[data-theme="dark"] .library-controls :is(input,select),:root[data-theme="dark"] .library-more-filters select,:root[data-theme="dark"] .view-hero select,:root[data-theme="dark"] .section-card :is(input[type="search"],select){background-color:var(--vb-well)!important;color:var(--vb-ink)!important;border-color:var(--vb-hairline)!important}
+:root[data-theme="dark"] select option{background:var(--vb-sheet);color:var(--vb-ink)}
+
+/* Action library */
+.library-tags{display:grid;gap:6px;margin-top:10px}
+.library-tag-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.library-tag-row button{flex:0 0 auto;min-height:36px;padding:0 12px;border:0;border-radius:var(--vb-radius-capsule);background:var(--vb-well);color:var(--vb-ink);font:inherit;font-size:13.5px;font-weight:var(--vb-weight-bold);cursor:pointer}
+.library-tag-row button[aria-pressed="true"]{background:var(--vb-band-violet);color:#fff}
+.library-more-filters{margin-top:10px;border-radius:12px;background:var(--vb-well)}
+.library-more-filters>summary{display:flex;align-items:center;min-height:44px;padding:0 12px;color:var(--vb-band-violet);font-size:14px;font-weight:var(--vb-weight-bold);cursor:pointer;list-style:none}
+.library-more-filters>summary::-webkit-details-marker{display:none}
+.library-more-filters[open]{padding:0 10px 10px}
+.library-more-filters[open]>summary{padding:0 2px}
+.library-action-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.library-action-tags i{padding:1px 7px;border-radius:6px;background:var(--vb-well);color:var(--vb-ink);font-size:11.5px;font-style:normal;font-weight:var(--vb-weight-medium)}
+.library-action-tags i.role{color:var(--vb-band-violet)}
+.library-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+@media(min-width:980px){.library-more-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.library-more-grid select{min-width:0;width:100%}
+/* Action library result list follows the theme. */
+.search-result-group{background:var(--vb-sheet)!important;border-color:var(--vb-hairline)!important}
+.search-result-group-head{background:var(--vb-well)!important;color:var(--vb-ink)!important}
+.search-result-group-list .action-row,.search-result-row{background:var(--vb-sheet)!important;color:var(--vb-ink)!important;border-color:var(--vb-hairline)!important}
+.search-result-row span,.search-result-row small{color:var(--vb-ink-2)!important}
+/* 训练体系: the level guide sits on a sheet in both themes. */
+.training-level-guide{background:var(--vb-well)!important;border-color:var(--vb-hairline)!important;color:var(--vb-ink)!important}
+.training-level-guide :is(h2,dt,dd,span,b,strong){color:var(--vb-ink)!important}
+.training-level-guide dl>div{border-color:var(--vb-hairline)!important}
+.member-detail-page>.vb-loading{color:var(--vb-on-band)!important}
+.member-detail-page>.vb-loading .vb-spinner{border-color:rgba(255,255,255,.35);border-top-color:#fff}

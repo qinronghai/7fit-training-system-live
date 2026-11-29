@@ -90,7 +90,7 @@ test.afterEach(async ({ page }) => {
 test('class mode records sets action by action, keeps a draft, and completes the class', async ({ page }) => {
   const state = await mockApi(page);
   await page.goto(`/#/coach/members/${MEMBER_ID}`);
-  await expect(page.getByRole('button', { name: '列表记录' })).toBeVisible();
+  await expect(page.locator('[data-member-queue] .mh-queue-title')).toHaveText('上课模式测试课');
   await page.getByRole('button', { name: '开始上课' }).click();
 
   const mode = page.locator('[data-class-mode]');

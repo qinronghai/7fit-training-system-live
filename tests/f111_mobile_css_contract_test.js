@@ -19,8 +19,8 @@ const desktopDrawerCss=drawer.split('@media(max-width:620px)')[0];
 assert(/\.replacement-drawer-card\{[^}]*grid-template-columns:minmax\(0,1fr\) auto;/.test(desktopDrawerCss),'desktop replacement cards must reserve a compact action column');
 assert(/\.replacement-drawer-card>button\{[^}]*grid-column:2;grid-row:1;/.test(desktopDrawerCss),'desktop replacement action must sit beside the candidate title');
 assert(desktopDrawerCss.includes('.replacement-drawer-card>*:not(.replacement-drawer-card-top):not(button){grid-column:1/-1}'),'desktop candidate details must retain the full card width');
-assert(drawer.includes('.replacement-drawer-card,.f111-drawer-action,.f111-drawer-option{border-color:var(--line);border-radius:14px;background:#fff}'),'replacement and grouped action choices must share a white bordered card surface');
-assert(drawer.includes('.replacement-drawer-card.is-current,.f111-drawer-action.is-current,.f111-drawer-option.is-current{border-color:#d6c6f6;background:#faf7ff}'),'replacement and grouped action choices must share selected styling');
+assert(drawer.includes('.replacement-drawer-card,.f111-drawer-action,.f111-drawer-option{border-color:var(--line);border-radius:14px;background:var(--surface)}'),'replacement and grouped action choices must share one themed bordered card surface');
+assert(drawer.includes('.replacement-drawer-card.is-current,.f111-drawer-action.is-current,.f111-drawer-option.is-current{border-color:#d6c6f6;background:var(--surface-soft)}'),'replacement and grouped action choices must share selected styling');
 assert(drawer.includes('.f111-drawer-action:hover,.f111-drawer-option:hover,.replacement-drawer-card:hover'),'replacement and chooser rows must share hover feedback');
 assert(/\.f111-action-drawer-panel\{[^}]*height:min\(88vh,760px\);max-height:88vh;[^}]*height:min\(88dvh,760px\);max-height:88dvh;[^}]*transform:translateY\(0\)/.test(drawer),'mobile mode/action choices must retain viewport fallback and float above the bottom edge');
 assert(/\.f111-action-drawer-panel\{[^}]*height:min\(88vh,760px\);max-height:88vh;[^}]*height:min\(88dvh,760px\);max-height:88dvh;border:0;border-radius:28px 28px 0 0;overflow:hidden;/.test(drawer),'mobile chooser sheets must clip contents to their larger top-only corners');
@@ -33,6 +33,6 @@ assert(css.includes('.f111-workspace .f111-level-switch a.active{background:var(
 assert(css.includes('.time-badge{white-space:nowrap;flex:0 0 auto}'),'time badges must stay on one line within narrow cards');
 assert(css.includes('.post-cardio-option-trigger'),'post-cardio controls must have drawer trigger styling');
 assert(css.includes('height:44px;min-height:44px;padding:0;border-color:transparent;background:transparent;z-index:1'),'compact replacement controls must reserve a non-overlapping 44px hit target');
-assert(css.includes('::before{content:\'\';position:absolute;inset:6px 0;border:1px solid var(--line);border-radius:8px;background:#fff;pointer-events:none}'),'replacement controls must keep a compact visible button inside the hit target');
+assert(css.includes('::before{content:\'\';position:absolute;inset:6px 0;border:1px solid var(--line);border-radius:8px;background:var(--surface);pointer-events:none}'),'replacement controls must keep a compact visible button inside the hit target');
 assert(!css.includes('.f111-replace-trigger::after{content:\'\';position:absolute;inset:-6px}'),'replacement hit targets must not overlap nearby controls');
 console.log('f111_mobile_css_contract_test: PASS');

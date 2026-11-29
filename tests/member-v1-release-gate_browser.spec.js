@@ -92,6 +92,13 @@ async function installReleaseApi(page) {
       state.itemsBySession[snapshot.session.id] = snapshot.items.map(item => ({ ...item }));
       return response(route, { sessionId: snapshot.session.id, revision: 1, status: 'PLANNED', idempotentReplay: false });
     }
+    if (action === 'update-session') {
+      const session = state.sessions.find(value => value.id === body.sessionId);
+      if (!session) return response(route, { error: 'session_not_found' }, 404);
+      (state.sessionUpdates ||= []).push(body);
+      Object.assign(session, body.patch, { revision: (session.revision || 1) + 1 });
+      return response(route, { session });
+    }
     if (action === 'complete-session') {
       const session = state.sessions.find(value => value.id === body.sessionId);
       if (!session) return response(route, { error: 'session_not_found' }, 404);
@@ -159,7 +166,8 @@ test('Member-first and Template-first F111 complete the local release flow', asy
 
   await page.locator(`.member-first-context a[href="#/coach/members/${MEMBER_ID}"]`).click();
   await expect(page.locator(`[data-timeline-session="${firstSessionId}"] [data-session-status="PLANNED"]`)).toBeVisible();
-  await page.getByRole('button',{name:'列表记录'}).click();
+  // 列表记录: the class row in 待上课 opens the list-style record.
+  await page.locator('[data-member-queue] .mh-queue-title').first().click();
   const sessionDetail = page.locator('[data-member-session-detail]');
   const rows = sessionDetail.locator('[data-session-item]');
   await expect(rows.first()).toBeVisible();
@@ -388,7 +396,7 @@ test('F111 isolates member drafts and preserves distance units through execution
   const coreId = snapshot.items.find(item=>item.slotKey==='CORE').id;
   await save.locator('[data-member-save-cancel]').click();
   await page.goto('/#/coach/members/' + MEMBER_ID);
-  await page.getByRole('button', { name: '列表记录' }).click();
+  await page.locator('[data-member-queue] .mh-queue-title').first().click();
   const detail = page.locator('[data-member-session-detail]');
   const row = detail.locator(`[data-session-item="${coreId}"]`);
   await row.locator('.member-session-actual summary').click();

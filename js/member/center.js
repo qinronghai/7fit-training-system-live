@@ -8,7 +8,7 @@
   let route=null,routeVersion=0,query='',filter='ACTIVE',listVersion=0,detailVersion=0,listTimer=null,formReturnFocus=null,archiveTarget=null,listRows=[],listHasMore=false,listLoadingMore=false,listMoreError=false,listMoreAuthError=false,currentMember=null,currentContext=null,currentSessions=[],timelineHasMore=false,timelineLoading=false,timelineLoadError=false;
   let listCounts=null,cardObserver=null,currentMeasurements=[],listActivity=null;
 
-  function dateLabel(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.replaceAll('-','.'):esc(value||'日期未记录');}
+  function dateLabel(value){if(window.V14MemberQueue?.isPlaceholder?.(value))return '未定日期';return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.replaceAll('-','.'):esc(value||'日期未记录');}
   function statusLabel(status){return ({ACTIVE:'有效会员',INACTIVE:'已停用',PLANNED:'待训练',COMPLETED:'已完成',CANCELLED:'已取消'})[status]||'状态未知';}
   function nextSessionHref(context){const level=/^L[1-4]$/.test(context?.trainingLevel||'')?context.trainingLevel:'L1';return `#/coach/f111?memberId=${encodeURIComponent(context?.memberId||'')}&amp;level=${level}`;}
   function formMarkup(){return window.V14MemberHome.formMarkup();}
@@ -26,7 +26,7 @@
         <input type="search" data-member-search aria-label="搜索会员姓名" value="${esc(query)}" placeholder="搜索会员姓名" autocomplete="off">
       </label>
       <div class="member-filter-tabs" role="group" aria-label="会员状态">${MEMBER_FILTERS.map(([value,label])=>`<button type="button" data-member-filter="${value}" aria-pressed="${filter===value}">${label}<span data-member-count="${value}" hidden></span></button>`).join('')}</div>
-      <div class="member-results" data-member-results aria-live="polite"><p class="member-state-loading" data-member-loading>正在加载会员…</p></div>
+      <div class="member-results" data-member-results aria-live="polite"><p class="member-state-loading vb-loading" data-member-loading><span class="vb-spinner" aria-hidden="true"></span>正在加载会员…</p><div class="vb-skeleton-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
       <div class="member-device-share" data-member-device-share hidden><button type="button" data-member-copy-device>复制本机授权码</button><span data-member-device-share-status role="status">给主屏幕上的 7Fit 用</span></div>
       ${formMarkup()}
     </section>`;
@@ -175,6 +175,9 @@
       listLoadingMore=false;listMoreError=false;listMoreAuthError=false;
       const result=document.querySelector('[data-member-results]');
       if(result)updateListResults(result,renderListResults(listRows,listHasMore));
+      // Coming back to the list returns to where the coach was.
+      const remembered=append?undefined:window.V14ScrollMemory?.take?.('coach:member-list');
+      if(remembered!==undefined)requestAnimationFrame(()=>window.scrollTo({top:remembered,behavior:'instant'}));
       const share=document.querySelector('[data-member-device-share]');
       if(share)share.hidden=!window.V14MemberAPI.deviceTransferCode?.();
     }catch(error){
@@ -204,7 +207,7 @@
     clearTimeout(listTimer);
     listRows=[];listHasMore=false;listLoadingMore=false;listMoreError=false;listMoreAuthError=false;
     const target=document.querySelector('[data-member-results]');
-    if(target)updateListResults(target,'<p class="member-state-loading" data-member-loading>正在加载会员…</p>');
+    if(target)updateListResults(target,'<p class="member-state-loading vb-loading" data-member-loading><span class="vb-spinner" aria-hidden="true"></span>正在加载会员…</p><div class="vb-skeleton-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div>');
     listTimer=setTimeout(()=>{void loadMemberListPage(version);},delay);
   }
 
@@ -220,29 +223,57 @@
     return `<section class="member-timeline" data-member-timeline aria-labelledby="member-timeline-title" aria-busy="${timelineLoading}"><div class="member-section-heading"><div><h2 id="member-timeline-title">训练记录</h2><p>待训练、已完成与已取消的课程都保留在时间线上。</p></div><button type="button" class="mh-link" data-member-history-open>全部与进步</button></div><p class="member-copy-inline-status" data-member-copy-feedback role="status" aria-live="polite"></p><p class="member-timeline-feedback" data-member-timeline-feedback role="status" aria-live="polite"></p>${items?`<ol>${items}</ol>`:'<p class="member-state-note">还没有课程记录。</p>'}${timelineLoadError?'<p class="member-load-more-error" role="alert">更早的课程记录暂时无法读取，请重试。</p>':''}${timelineHasMore?`<button class="member-load-more" type="button" data-member-load-more ${timelineLoading?'disabled':''}>${timelineLoading?'正在加载…':'加载更早记录'}</button>`:''}</section>`;
   }
 
-  // The class card at the top of the member page: today's class, else the next queued class, else ways to plan one.
-  function nextPlan(sessions){
-    return (sessions||[]).filter(session=>session.status==='PLANNED')
-      .sort((a,b)=>String(a.sessionDate).localeCompare(String(b.sessionDate))||String(a.createdAt).localeCompare(String(b.createdAt)))[0]||null;
+  // The class card at the top of the member page always points at the first class in the queue.
+  // "第 4/8 节｜臀伸 + 垂直拉" → {name:'臀伸 + 垂直拉', pack:'4/8'}; "自由组合｜…" loses its generic prefix.
+  function splitTitle(session){
+    const raw=String(session.sessionTitle||session.templateKey||'训练课程');
+    const pack=raw.match(/^第 (\d+\/\d+) 节(（复测）)?｜/);
+    const name=(pack?raw.slice(pack[0].length):raw).replace(/^自由组合｜/,'');
+    return {name,pack:pack?`${pack[1]}${pack[2]?' 复测':''}`:''};
+  }
+  function queueTitle(session,index,total){
+    const {name,pack}=splitTitle(session);
+    return `第 ${index+1}/${total} 节｜${name}${pack?`（课包 ${pack}）`:''}`;
   }
 
-  function todayCard(member,context,sessions,todayPlans){
+  function todayCard(member,context,sessions){
     if(member.archivedAt||member.status!=='ACTIVE')return null;
-    const classButton=(session,label)=>`<button type="button" class="member-next-session" data-class-mode-open data-session-id="${esc(session.id)}">${esc(label)}</button>`;
-    const listButton=session=>`<button type="button" class="member-list-record" data-practice-open data-session-id="${esc(session.id)}">列表记录</button>`;
+    const Q=window.V14MemberQueue,queue=Q.order(sessions);
     const composerLink=`<a data-member-next-session href="${nextSessionHref(context)}">去编课页</a>`;
-    const planLinks=`<div class="mh-plan-links three"><button type="button" data-member-plan-open>再排一节</button><button type="button" data-member-pack-open>排一期</button>${composerLink}</div>`;
-    if(todayPlans.length>1)return {label:'今天的课',title:`今天有 ${todayPlans.length} 节课`,body:`<details class="member-today-choices"><summary class="member-next-session">开始上课</summary>${todayPlans.map(session=>classButton(session,session.sessionTitle||session.templateKey)).join('')}</details>`};
-    const next=todayPlans[0]||nextPlan(sessions);
-    if(next){
-      const queued=(sessions||[]).filter(session=>session.status==='PLANNED').length;
-      const label=next.sessionDate===window.V14MemberSnapshots?.localDate?.()?'今天的课':'下一节课';
-      return {label:queued>1?`${label} · 还排了 ${queued-1} 节`:label,title:next.sessionTitle||next.templateKey||'今天的课',body:`<div class="member-today-actions">${classButton(next,'开始上课')}${listButton(next)}</div>${planLinks}`};
+    if(!queue.length){
+      return {label:'今天的课',title:'还没排课',body:`<button type="button" class="member-next-session mh-plan-primary" data-member-plan-open>${sessions.length||context.lastCompletedSession?'排今天的课':'排第一节课'}</button>
+        <div class="mh-plan-links"><button type="button" data-member-pack-open>排一期课包</button>${composerLink}</div>`};
     }
-    return {label:'今天的课',title:'还没排课',body:`<button type="button" class="member-next-session mh-plan-primary" data-member-plan-open>${sessions.length||context.lastCompletedSession?'排今天的课':'排第一节课'}</button>
-      <div class="mh-plan-links"><button type="button" data-member-pack-open>排一期课包</button>${composerLink}</div>`};
+    const next=queue[0],id=esc(next.id),title=queueTitle(next,0,queue.length);
+    if(Q.isOverdue(next)){
+      return {label:`过期未上 · 原定 ${Q.dateLabel(next.sessionDate)}`,title,overdue:true,body:`<p class="mh-overdue-note">这节课过了日期还没上，怎么处理？</p>
+        <div class="member-today-actions"><button type="button" class="member-next-session" data-class-mode-open data-session-id="${id}">接着上</button><button type="button" class="member-list-record" data-queue-end="${id}">移到最后</button></div>
+        <div class="mh-plan-links three"><button type="button" data-queue-delete="${id}">取消这节</button><button type="button" data-queue-show>换一节</button>${composerLink}</div>`};
+    }
+    const isToday=next.sessionDate===Q.today();
+    return {label:`${isToday?'今天的课':'下一节课'}${queue.length>1?` · 共排了 ${queue.length} 节`:''}`,title,body:`<div class="member-today-actions"><button type="button" class="member-next-session" data-class-mode-open data-session-id="${id}">开始上课</button><button type="button" class="member-list-record" data-queue-show>换一节</button></div>
+      <div class="mh-plan-links three"><button type="button" data-member-plan-open>再排一节</button><button type="button" data-member-pack-open>排一期</button>${composerLink}</div>`};
   }
 
+  // 待上课: every planned class in order, with start, reorder, list record and delete.
+  function queueMarkup(member,sessions){
+    if(member.archivedAt||member.status!=='ACTIVE')return '';
+    const Q=window.V14MemberQueue,queue=Q.order(sessions);
+    if(!queue.length)return '';
+    const row=(session,index)=>{
+      const id=esc(session.id),overdue=Q.isOverdue(session);
+      return `<li data-queue-session="${id}"${overdue?' class="overdue"':''}><span class="mh-queue-no">${index+1}</span>
+        <div class="mh-queue-main"><button type="button" class="mh-queue-title" data-practice-open data-session-id="${id}">${esc(splitTitle(session).name)}</button>
+          <small>${splitTitle(session).pack?`<span class="mh-queue-pack">课包 ${esc(splitTitle(session).pack)}</span>`:''}${esc(session.levelSnapshot||'')}${session.levelSnapshot?' · ':''}${overdue?'<b>过期未上</b> · 原定 ':''}${esc(Q.dateLabel(session.sessionDate))}</small></div>
+        <div class="mh-queue-actions"><button type="button" data-class-mode-open data-session-id="${id}">上课</button>
+          <button type="button" data-queue-up="${id}" aria-label="上移"${index===0?' disabled':''}>↑</button><button type="button" data-queue-down="${id}" aria-label="下移"${index===queue.length-1?' disabled':''}>↓</button>
+          <details class="mh-queue-more"><summary aria-label="更多操作">⋯</summary><div><button type="button" data-practice-open data-session-id="${id}">列表记录</button><button type="button" data-queue-front="${id}">移到最前</button><button type="button" data-queue-end="${id}">移到最后</button><button type="button" class="danger" data-queue-delete="${id}">删除</button></div></details></div></li>`;
+    };
+    const shown=queue.slice(0,5).map(row).join(''),rest=queue.slice(5).map((session,index)=>row(session,index+5)).join('');
+    return `<section class="mh-card mh-queue" data-member-queue aria-labelledby="mh-queue-title"><div class="mh-head"><h2 id="mh-queue-title">待上课</h2><span>${queue.length} 节 · 按顺序上</span></div>
+      <ol class="mh-queue-list">${shown}</ol>${rest?`<details class="mh-queue-rest" data-queue-rest><summary>还有 ${queue.length-5} 节</summary><ol class="mh-queue-list" start="6">${rest}</ol></details>`:''}
+      <p class="mh-queue-hint">「列表记录」不进入上课模式，直接逐项填写实际数据后完成本节课</p></section>`;
+  }
 
   function renderMemberDetail(member,context,sessions,practice,todayPlans,measurements){
     const archived=!!member.archivedAt,H=window.V14MemberHome;
@@ -252,13 +283,14 @@
       <button type="button" class="member-record-link" data-practice-open data-session-id="${esc(last.id)}">查看完整记录</button>`:'<p class="mh-sub" data-member-recent-empty>暂无已完成训练</p>';
     const manage=archived?`<button type="button" data-member-restore="${esc(member.id)}">恢复会员</button>`:
       `<button type="button" class="member-archive-action" data-member-archive="${esc(member.id)}">归档</button>`;
-    const today=todayCard(member,context,sessions,todayPlans);
+    const today=todayCard(member,context,sessions);
     const todayDate=window.V14MemberSnapshots?.localDate?.();
     return `<section class="member-center-page member-detail-page" data-member-center-page="detail">
       <a class="member-back-link" href="#/coach/members">返回会员管理</a>
       <header class="member-detail-heading"><div><h1>${esc(member.displayName)}</h1><p>${archived?'已归档':statusLabel(member.status)}</p>${demoLabel()}${H.heroMarkup(member,context,todayDate)}</div>
         <details class="member-more"><summary>更多操作</summary>${manage}</details></header>
-      ${today?`<section class="mh-card mh-today" aria-labelledby="mh-today-title"><p class="vb-label">${esc(today.label)}</p><h2 id="mh-today-title">${esc(today.title)}</h2>${today.body}</section>`:''}
+      ${today?`<section class="mh-card mh-today${today.overdue?' overdue':''}" aria-labelledby="mh-today-title"><p class="vb-label">${esc(today.label)}</p><h2 id="mh-today-title">${esc(today.title)}</h2>${today.body}</section>`:''}
+      ${queueMarkup(member,sessions)}
       ${archived?'':H.notesMarkup(member)}
       <section class="member-last-practice mh-card" data-member-recent-context aria-labelledby="mh-last-title"><h2 id="mh-last-title">上次练了什么</h2>${lastRecord}</section>
       ${H.progressMarkup(context)}${H.bodyMarkup(member,measurements)}${H.weeksMarkup(context)}
@@ -268,7 +300,7 @@
   }
 
   function renderDetailShell(){
-    return `<section class="member-center-page member-detail-page" data-member-center-page="detail"><a class="member-back-link" href="#/coach/members">返回会员管理</a><div class="member-state-loading" data-member-loading>正在读取会员训练记录…</div>${formMarkup()}${archiveMarkup()}</section>`;
+    return `<section class="member-center-page member-detail-page" data-member-center-page="detail"><a class="member-back-link" href="#/coach/members">返回会员管理</a><div class="member-state-loading vb-loading" data-member-loading><span class="vb-spinner" aria-hidden="true"></span>正在读取会员训练记录…</div><div class="vb-skeleton-stack" aria-hidden="true"><i></i><i></i><i></i></div>${formMarkup()}${archiveMarkup()}</section>`;
   }
 
   function loadSessions(memberId){
@@ -305,6 +337,7 @@
       bindDialogClose(root);
     }catch(error){
       if(version!==detailVersion)return;
+      root.querySelector('.vb-skeleton-stack')?.remove();
       const loading=root.querySelector('[data-member-loading],[data-member-detail-error]')||root.querySelector('.member-detail-page');
       if(loading)loading.outerHTML=`<div class="member-state-error" data-member-detail-error role="alert">${error?.status===401?staffRecoveryMarkup():`<p>${error?.status===404?'没有找到这位会员。':'会员训练记录暂时无法读取。'}</p>`}<button type="button" data-member-detail-retry>重试</button></div>`;
     }
@@ -580,6 +613,24 @@
     }
   }
 
+  async function changeQueue(target,root){
+    const Q=window.V14MemberQueue,id=target.dataset.queueUp||target.dataset.queueDown||target.dataset.queueFront||target.dataset.queueEnd||target.dataset.queueDelete;
+    const session=currentSessions.find(value=>value.id===id);
+    if(!session)return;
+    if(target.matches('[data-queue-delete]')&&!window.confirm(`删除「${session.sessionTitle||'这节课'}」？删除后不能恢复。`))return;
+    target.disabled=true;
+    try{
+      if(target.matches('[data-queue-up]'))await Q.move(currentSessions,id,-1);
+      else if(target.matches('[data-queue-down]'))await Q.move(currentSessions,id,1);
+      else if(target.matches('[data-queue-front]'))await Q.toFront(currentSessions,id);
+      else if(target.matches('[data-queue-end]'))await Q.toEnd(currentSessions,id);
+      else await Q.remove(session);
+    }catch(error){
+      window.alert(error?.status===409?'这节课在别处改过了，页面会刷新。':'操作失败，请检查网络后重试。');
+    }
+    if(route?.page==='member-detail')await loadDetail(root);
+  }
+
   function handleClick(event,root,rerender){
     const target=event.target.closest('button,a');
     if(!target)return;
@@ -595,6 +646,8 @@
     if(target.matches('[data-member-archive-confirm]')){void archiveMember(root,rerender);return;}
     if(target.matches('[data-member-restore]')){void restoreMember(target.dataset.memberRestore,rerender);return;}
     if(target.matches('[data-member-retry]')){scheduleListLoad(0);return;}
+    if(target.matches('[data-queue-show]')){const queue=root.querySelector('[data-member-queue]');queue?.querySelector('[data-queue-rest]')?.setAttribute('open','');queue?.scrollIntoView({behavior:'smooth',block:'start'});return;}
+    if(target.matches('[data-queue-up],[data-queue-down],[data-queue-front],[data-queue-end],[data-queue-delete]')){void changeQueue(target,root);return;}
     if(target.matches('[data-member-history-open]')){if(currentMember)window.V14MemberHistory?.open?.({member:currentMember,context:currentContext,onChanged:()=>route?.page==='member-detail'?loadDetail(root):undefined});return;}
     if(target.matches('[data-member-plan-open],[data-member-pack-open]')){if(currentMember)window.V14MemberPlanner?.open?.({member:currentMember,sessions:currentSessions,view:target.matches('[data-member-pack-open]')?'pack':'today',onSaved:()=>route?.page==='member-detail'?loadDetail(root):undefined});return;}
     if(target.matches('[data-member-body-open],[data-member-body-add]')){if(currentMember)window.V14MemberBodyUI?.open?.({member:currentMember,measurements:currentMeasurements,focusForm:target.matches('[data-member-body-add]'),onChanged:()=>route?.page==='member-detail'?loadDetail(root):undefined});return;}

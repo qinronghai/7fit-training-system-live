@@ -310,3 +310,47 @@ body:has(.member-detail-page .mh-stats){--vb-band-h:404px}
 .history-row em{color:var(--vb-ink-2);font-size:13px;font-style:normal}
 .history-row.muted{color:var(--vb-ink-2)}
 .history-row.muted span{text-decoration:line-through}
+
+/* ---- Queue of planned classes ---- */
+.mh-today.overdue{box-shadow:inset 0 0 0 2px var(--vb-bucket-core),var(--vb-shadow-sheet)}
+.mh-today.overdue .vb-label{color:var(--vb-ink)}
+.mh-overdue-note{margin:6px 0 0;color:var(--vb-ink-2);font-size:14px}
+.mh-queue-list{margin:8px 0 0;padding:0;list-style:none}
+.mh-queue-list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--vb-hairline)}
+.mh-queue-list li.overdue .mh-queue-no{background:var(--vb-bucket-core);color:#1D1B26}
+.mh-queue-no{flex:0 0 26px;height:26px;border-radius:50%;background:var(--vb-well);display:grid;place-items:center;font-size:13px;font-weight:var(--vb-weight-heavy)}
+.mh-queue-main{flex:1;min-width:0}
+.mh-queue-title{display:block;width:100%;padding:0;border:0;background:none;color:var(--vb-ink);font:inherit;font-size:15px;font-weight:var(--vb-weight-demi);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.mh-queue-main small{display:block;margin-top:2px;color:var(--vb-ink-2);font-size:12.5px}
+.mh-queue-main small b{color:var(--vb-ink)}
+.mh-queue-actions{display:flex;align-items:center;gap:4px}
+.mh-queue-actions>button,.mh-queue-more>summary{min-width:36px;height:36px;padding:0 8px;border:0;border-radius:10px;background:var(--vb-well);color:var(--vb-ink);font:inherit;font-size:13px;font-weight:var(--vb-weight-bold);display:grid;place-items:center;cursor:pointer;list-style:none}
+.mh-queue-actions>button:first-child{background:var(--vb-band-violet);color:#fff}
+.mh-queue-actions>button:disabled{opacity:.35}
+.mh-queue-more{position:relative}
+.mh-queue-more>summary::-webkit-details-marker{display:none}
+.mh-queue-more[open]>div{position:absolute;right:0;top:40px;z-index:5;display:flex;flex-direction:column;min-width:120px;padding:6px;border-radius:12px;background:var(--vb-sheet);box-shadow:var(--vb-shadow-sheet)}
+.mh-queue-more>div button{min-height:40px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--vb-ink);font:inherit;font-size:14px;text-align:left}
+.mh-queue-more>div button.danger{color:var(--vb-ink-2)}
+.mh-queue-rest>summary{display:flex;align-items:center;justify-content:center;min-height:44px;border-top:1px solid var(--vb-hairline);color:var(--vb-band-violet);font-size:14px;font-weight:var(--vb-weight-bold);cursor:pointer;list-style:none}
+.mh-queue-rest>summary::-webkit-details-marker{display:none}
+.mh-queue-hint{margin:8px 0 0;color:var(--vb-ink-2);font-size:12px}
+
+/* ---- Pack size and plan date ---- */
+.plan-size{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:8px;margin-bottom:10px}
+.plan-size button{height:48px;border:0;border-radius:12px;background:var(--vb-well);color:var(--vb-band-violet);font:inherit;font-size:22px;font-weight:var(--vb-weight-bold)}
+.plan-size button:disabled{opacity:.4}
+.plan-size label{display:flex;align-items:baseline;justify-content:center;gap:4px}
+.plan-size input{width:72px;padding:0;border:0;background:none;color:var(--vb-ink);font-family:var(--vb-font-figure),var(--vb-font);font-size:34px;font-weight:var(--vb-weight-heavy);text-align:center;-moz-appearance:textfield}
+.plan-size input::-webkit-inner-spin-button{-webkit-appearance:none}
+.plan-size span{font-size:16px;font-weight:var(--vb-weight-bold)}
+.plan-date{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--vb-ink-2);font-size:13px;font-weight:var(--vb-weight-bold)}
+.plan-date input{min-height:44px;padding:0 10px;border:1px solid var(--vb-hairline);border-radius:10px;background:var(--vb-well);color:var(--vb-ink);font:inherit;font-size:16px}
+
+/* ---- Class record / list record: full screen on phones ---- */
+.member-session-list-hint{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--vb-well);color:var(--vb-ink-2);font-size:13px;line-height:1.5}
+@media(max-width:979px){
+  .member-session-dialog[open]{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;transform:none}
+  .member-session-dialog[open] .member-session-panel{height:100%;max-height:none;border-radius:0}
+}
+.mh-queue-pack{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:var(--vb-well);color:var(--vb-band-violet);font-weight:var(--vb-weight-bold)}
