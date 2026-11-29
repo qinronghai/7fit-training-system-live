@@ -79,6 +79,8 @@
     document.body.appendChild(dialog);
     dialog.addEventListener('click',handleClick);
     dialog.addEventListener('change',handleChange);
+    dialog.addEventListener('touchstart',onTouchStart,{passive:true});
+    dialog.addEventListener('touchend',onTouchEnd,{passive:true});
     dialog.addEventListener('close',()=>{stopRest();if(state)saveDraft();});
     return dialog;
   }
@@ -179,6 +181,31 @@
     if(node)node.hidden=true;
   }
 
+  function goNext(){
+    if(state.index===state.items.length-1){state.summary=true;stopRest();}
+    else state.index+=1;
+    saveDraft();render();dialog.querySelector('[data-class-card]')?.scrollIntoView?.({block:'start'});
+  }
+  function goPrev(){
+    if(state.summary){state.summary=false;render();return;}
+    if(state.index===0)return;
+    state.index-=1;saveDraft();render();
+  }
+
+  // A horizontal swipe on the card turns the page: left for the next action, right for the previous one.
+  let swipeStart=null;
+  function onTouchStart(event){
+    const touch=event.touches[0];
+    swipeStart=state&&event.target.closest('[data-class-card]')&&!event.target.closest('input,select,.class-mode-stepper')?{x:touch.clientX,y:touch.clientY}:null;
+  }
+  function onTouchEnd(event){
+    if(!swipeStart||!state||busy)return;
+    const touch=event.changedTouches[0],dx=touch.clientX-swipeStart.x,dy=touch.clientY-swipeStart.y;
+    swipeStart=null;
+    if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;
+    if(dx<0&&!state.summary)goNext();else if(dx>0)goPrev();
+  }
+
   function currentEntry(){return state.entries[state.items[state.index].id];}
 
   function handleChange(event){
@@ -201,17 +228,19 @@
     if(!target||!state)return;
     if(target.matches('[data-class-exit]')){dialog.close();return;}
     if(target.matches('[data-class-jump]')){state.summary=false;state.index=Number(target.dataset.classJump);saveDraft();render();return;}
-    if(target.matches('[data-class-prev]')){state.index=Math.max(0,state.index-1);saveDraft();render();return;}
-    if(target.matches('[data-class-next]')){
-      if(state.index===state.items.length-1){state.summary=true;stopRest();}
-      else state.index+=1;
-      saveDraft();render();dialog.querySelector('[data-class-card]')?.scrollIntoView?.({block:'start'});return;
-    }
+    if(target.matches('[data-class-prev]')){goPrev();return;}
+    if(target.matches('[data-class-next]')){goNext();return;}
     if(target.matches('[data-class-back-to-list]')){state.summary=false;render();return;}
     if(target.matches('[data-class-complete]')){void complete();return;}
     if(target.matches('[data-class-rest-add]')){if(state.rest){state.rest.endsAt+=15000;state.rest.notified=false;paintRest();}return;}
     if(target.matches('[data-class-rest-skip]')){stopRest();return;}
-    if(target.matches('[data-class-prep-done]')){const entry=currentEntry();entry.done=!entry.done;saveDraft();render();return;}
+    if(target.matches('[data-class-prep-done]')){
+      // Marking a warm-up done moves on by itself; tapping it again only undoes it.
+      const entry=currentEntry(),index=state.index;
+      entry.done=!entry.done;saveDraft();render();
+      if(entry.done)setTimeout(()=>{if(state&&!state.summary&&state.index===index)goNext();},350);
+      return;
+    }
     const entry=currentEntry();
     if(target.matches('[data-class-step]')){
       const set=entry.sets[Number(target.dataset.classSet)],kind=target.dataset.classStep,delta=Number(target.dataset.classDelta);

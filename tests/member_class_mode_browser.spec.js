@@ -65,6 +65,16 @@ async function mockApi(page) {
   return state;
 }
 
+async function swipe(page, dx) {
+  await page.evaluate(distance => {
+    const card = document.querySelector('[data-class-card] .class-mode-action');
+    const box = card.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+    const touch = (clientX) => new Touch({ identifier: 1, target: card, clientX, clientY: y });
+    card.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(x)], changedTouches: [touch(x)] }));
+    card.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(x + distance)] }));
+  }, dx);
+}
+
 test.beforeEach(async ({ page }) => {
   page.errors = [];
   page.on('pageerror', error => page.errors.push(error.message));
@@ -86,9 +96,24 @@ test('class mode records sets action by action, keeps a draft, and completes the
   await expect(mode.locator('h3')).toHaveText('上课模式测试课');
   await expect(mode.locator('.class-mode-action')).toHaveText('弹力带水平拉开');
   await mode.getByRole('button', { name: '完成这个热身' }).click();
+  // Marking the warm-up done moves on by itself.
+  await expect(mode.locator('.class-mode-action')).toHaveText('哑铃卧推');
+  // A right swipe goes back; the warm-up stays done, and tapping it again only undoes it.
+  await swipe(page, 120);
+  await expect(mode.locator('.class-mode-action')).toHaveText('弹力带水平拉开');
   await expect(mode.locator('[data-class-prep-done]')).toHaveAttribute('aria-pressed', 'true');
-
-  await mode.getByRole('button', { name: '下一个' }).click();
+  await mode.locator('[data-class-prep-done]').click();
+  await page.waitForTimeout(500);
+  await expect(mode.locator('.class-mode-action')).toHaveText('弹力带水平拉开');
+  await expect(mode.locator('[data-class-prep-done]')).toHaveAttribute('aria-pressed', 'false');
+  await mode.locator('[data-class-prep-done]').click();
+  await expect(mode.locator('.class-mode-action')).toHaveText('哑铃卧推');
+  // A left swipe goes forward, a short or vertical one does nothing.
+  await swipe(page, -30);
+  await expect(mode.locator('.class-mode-action')).toHaveText('哑铃卧推');
+  await swipe(page, -120);
+  await expect(mode.locator('.class-mode-action')).toHaveText('平板支撑');
+  await mode.getByRole('button', { name: '上一个' }).click();
   await expect(mode.locator('.class-mode-action')).toHaveText('哑铃卧推');
   await expect(mode.locator('.class-mode-last')).toContainText('3 组 × 10 次 × 16 kg');
   await expect(mode.locator('.class-mode-limits')).toContainText('肩前侧不适');
