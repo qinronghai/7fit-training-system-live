@@ -1071,7 +1071,7 @@ for(const width of [390,1280]){
     await page.keyboard.press('Enter');
     await page.reload();
     await expect(nav.locator('[aria-current="page"]')).toHaveAttribute('data-area','members');
-    const todayButton=page.getByText('继续今天的课',{exact:true});
+    const todayButton=page.getByText('开始上课',{exact:true});
     await expect(todayButton).toBeInViewport();
     await todayButton.click();
     await page.getByRole('button',{name:'今天第二节',exact:true}).click();

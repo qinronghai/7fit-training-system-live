@@ -90,6 +90,8 @@ export function createDemoRepository({ members: initialMembers, sessions: initia
       if (existing && existing.session.id !== session.id) throw new Error('MEMBER_IDEMPOTENCY_CONFLICT');
       if (existing) return { sessionId: session.id, revision: existing.session.revision, status: existing.session.status, idempotentReplay: true };
       if (sessions.has(session.id)) throw new Error('MEMBER_IDEMPOTENCY_CONFLICT');
+      // The database defaults a new planned session to revision 1; mirror that here.
+      if (!Number.isInteger(session.revision)) session.revision = 1;
       sessions.set(session.id, { session, items });
       return { sessionId: session.id, revision: session.revision, status: session.status };
     },

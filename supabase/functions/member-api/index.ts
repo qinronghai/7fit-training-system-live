@@ -198,7 +198,7 @@ const repository = {
 
   async getCompletedSessionsForContext(memberId: string, limit: number) {
     const contextColumns = ["id", "member_id", "session_date", "status", "template_key", "session_title", "completed_at"].join(",");
-    const contextItemColumns = ["id", "session_id", "phase", "sort_order", "planned_action_id", "planned_action_snapshot", "performed_action_id", "performed_action_snapshot", "completed"].join(",");
+    const contextItemColumns = ["id", "session_id", "phase", "sort_order", "planned_action_id", "planned_action_snapshot", "performed_action_id", "performed_action_snapshot", "sets", "reps", "load_kg", "completed"].join(",");
     const { data, error } = await supabase.from("training_sessions")
       .select(`${contextColumns},items:training_session_items(${contextItemColumns})`)
       .eq("member_id", memberId)
@@ -226,6 +226,9 @@ const repository = {
         plannedActionSnapshot: item.planned_action_snapshot,
         performedActionId: item.performed_action_id,
         performedActionSnapshot: item.performed_action_snapshot,
+        sets: item.sets,
+        reps: item.reps,
+        loadKg: item.load_kg === null || item.load_kg === undefined ? null : Number(item.load_kg),
         completed: item.completed,
       })),
     }));

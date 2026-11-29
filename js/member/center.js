@@ -211,9 +211,10 @@
 
   function todayAction(member,context,sessions,todayPlans){
     if(member.archivedAt||member.status!=='ACTIVE')return '';
-    const openButton=(session,label)=>`<button type="button" class="member-next-session" data-practice-open data-session-id="${esc(session.id)}">${esc(label)}</button>`;
-    if(todayPlans.length===1)return openButton(todayPlans[0],'继续今天的课');
-    if(todayPlans.length>1)return `<details class="member-today-choices"><summary class="member-next-session">继续今天的课</summary>${todayPlans.map(session=>openButton(session,session.sessionTitle||session.templateKey)).join('')}</details>`;
+    const classButton=(session,label)=>`<button type="button" class="member-next-session" data-class-mode-open data-session-id="${esc(session.id)}">${esc(label)}</button>`;
+    const listButton=session=>`<button type="button" class="member-list-record" data-practice-open data-session-id="${esc(session.id)}">列表记录</button>`;
+    if(todayPlans.length===1)return `<div class="member-today-actions">${classButton(todayPlans[0],'开始上课')}${listButton(todayPlans[0])}</div>`;
+    if(todayPlans.length>1)return `<details class="member-today-choices"><summary class="member-next-session">开始上课</summary>${todayPlans.map(session=>classButton(session,session.sessionTitle||session.templateKey)).join('')}</details>`;
     return `<a class="member-next-session" data-member-next-session href="${nextSessionHref(context)}">${sessions.length||context.lastCompletedSession?'编今天的课':'编第一节课'}</a>`;
   }
 
@@ -581,6 +582,7 @@
     if(target.matches('[data-member-load-more]')){void loadMoreSessions(root);return;}
     if(target.matches('[data-copy-session-to-member]')){void copyTrainingToMember(target,root);return;}
     if(target.matches('[data-delete-planned-session]')){void deletePlannedSession(target,root);return;}
+    if(target.matches('[data-class-mode-open]')){window.V14MemberClassMode?.open?.(target.dataset.sessionId,target,()=>route?.page==='member-detail'?loadDetail(root):undefined);return;}
     if(target.matches('[data-open-session-detail],[data-practice-open]')){window.V14MemberSessionUI?.open?.(target.dataset.sessionId,target,()=>route?.page==='member-detail'?loadDetail(root):undefined);return;}
   }
 

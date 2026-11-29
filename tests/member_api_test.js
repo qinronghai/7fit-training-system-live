@@ -461,7 +461,7 @@ async function main() {
     auth: createAuth(), now: () => NOW,
     repository: repository({
       async getMember() { return memberFixture; },
-      async getCompletedSessionsForContext(_id, limit) { contextSessionsRead = limit === 3; return [{ ...replacedFixture.session, items: replacedFixture.items }]; },
+      async getCompletedSessionsForContext(_id, limit) { contextSessionsRead = limit === 12; return [{ ...replacedFixture.session, items: replacedFixture.items }]; },
     }),
   });
   const context = await call(contextApi, 'get-member-training-context', { query: `&memberId=${memberFixture.id}` });

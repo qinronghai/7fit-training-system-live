@@ -397,7 +397,7 @@ export function createMemberApi({ auth, repository, now = () => new Date(), crea
         if (!isUuid(memberId)) return apiError('invalid_member', 400, ['memberId']);
         const member = await repository.getMember(memberId);
         if (!member) return apiError('member_not_found', 404);
-        const sessions = await repository.getCompletedSessionsForContext(memberId, 3);
+        const sessions = await repository.getCompletedSessionsForContext(memberId, 12);
         return json({ context: deriveMemberTrainingContext(member, sessions, { generatedAt: timestamp }) });
       }
 

@@ -156,7 +156,7 @@ test('Member-first and Template-first F111 complete the local release flow', asy
 
   await page.locator(`.member-first-context a[href="#/coach/members/${MEMBER_ID}"]`).click();
   await expect(page.locator(`[data-timeline-session="${firstSessionId}"] [data-session-status="PLANNED"]`)).toBeVisible();
-  await page.getByRole('button',{name:'继续今天的课'}).click();
+  await page.getByRole('button',{name:'列表记录'}).click();
   const sessionDetail = page.locator('[data-member-session-detail]');
   const rows = sessionDetail.locator('[data-session-item]');
   await expect(rows.first()).toBeVisible();
@@ -384,7 +384,7 @@ test('F111 isolates member drafts and preserves distance units through execution
   const coreId = snapshot.items.find(item=>item.slotKey==='CORE').id;
   await save.locator('[data-member-save-cancel]').click();
   await page.goto('/#/coach/members/' + MEMBER_ID);
-  await page.getByRole('button', { name: '继续今天的课' }).click();
+  await page.getByRole('button', { name: '列表记录' }).click();
   const detail = page.locator('[data-member-session-detail]');
   const row = detail.locator(`[data-session-item="${coreId}"]`);
   await row.locator('.member-session-actual summary').click();
