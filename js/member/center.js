@@ -20,13 +20,14 @@
 
   function renderListShell(){
     return `<section class="member-center-page member-directory" data-member-center-page="list" aria-labelledby="page-title">
-      <div class="member-directory-total"><span>会员总数</span><strong data-member-count="TOTAL">—</strong><span>位</span>${demoLabel()}</div>
+      <div class="member-directory-total"><span>会员总数</span><strong data-member-count="TOTAL"></strong><span>位</span>${demoLabel()}</div>
       <label class="member-directory-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></svg>
         <input type="search" data-member-search aria-label="搜索会员姓名" value="${esc(query)}" placeholder="搜索会员姓名" autocomplete="off">
       </label>
       <div class="member-filter-tabs" role="group" aria-label="会员状态">${MEMBER_FILTERS.map(([value,label])=>`<button type="button" data-member-filter="${value}" aria-pressed="${filter===value}">${label}<span data-member-count="${value}" hidden></span></button>`).join('')}</div>
       <div class="member-results" data-member-results aria-live="polite"><p class="member-state-loading" data-member-loading>正在加载会员…</p></div>
+      <div class="member-device-share" data-member-device-share hidden><button type="button" data-member-copy-device>复制本机授权码</button><span data-member-device-share-status role="status">给主屏幕上的 7Fit 用</span></div>
       ${formMarkup()}
     </section>`;
   }
@@ -92,12 +93,44 @@
   }
 
   function staffRecoveryMarkup(){
-    return '<span class="member-auth-recovery" data-member-auth-recovery>此浏览器尚未获得真实会员访问权限。请使用设备授权链接。</span>';
+    return '<span class="member-auth-recovery" data-member-auth-recovery>此设备还没有会员访问权限。请使用设备授权链接。</span>';
+  }
+
+  function deviceAuthMarkup(){
+    return `<form class="member-device-auth" data-member-device-auth data-member-error>
+      <p role="alert">${staffRecoveryMarkup()}</p>
+      <label>粘贴授权链接或授权码<input name="code" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="menroll_… 或 mdev_…"></label>
+      <p class="member-device-auth-hint">主屏幕上的 7Fit 和浏览器不共用授权：在已授权的浏览器打开会员页，点底部「复制本机授权码」，再粘贴到这里。</p>
+      <p class="member-device-auth-error" data-member-device-auth-error role="alert" hidden></p>
+      <div class="member-device-auth-actions"><button class="primary" type="submit">授权此设备</button><button type="button" data-member-retry>重试</button></div>
+    </form>`;
+  }
+
+  async function authorizeDevice(form){
+    const button=form.querySelector('button[type="submit"]'),errorNode=form.querySelector('[data-member-device-auth-error]');
+    button.disabled=true;errorNode.hidden=true;
+    try{
+      await window.V14MemberAPI.authorizeDevice(form.elements.code.value);
+      listCounts=null;scheduleListLoad(0);
+    }catch(error){
+      errorNode.textContent=error?.code==='invalid_device_code'?'没有识别到授权码，请粘贴完整内容。':error?.status===401?'这个授权链接已用过或已过期，请换一个。':'暂时无法授权，请检查网络后重试。';
+      errorNode.hidden=false;button.disabled=false;
+    }
+  }
+
+  async function copyDeviceCode(button){
+    const status=document.querySelector('[data-member-device-share-status]');
+    try{
+      await navigator.clipboard.writeText(window.V14MemberAPI.deviceTransferCode());
+      if(status)status.textContent='已复制，去主屏幕上的 7Fit 会员页粘贴';
+    }catch(_){
+      if(status)status.textContent='复制失败，请再点一次';
+    }
   }
 
   function showListError(error){
     const target=document.querySelector('[data-member-results]');
-    if(target)target.innerHTML=`<div class="member-state-error" data-member-error role="alert">${error?.status===401?staffRecoveryMarkup():'<p>会员列表暂时无法读取。</p>'}<button type="button" data-member-retry>重试</button></div>`;
+    if(target)target.innerHTML=error?.status===401?deviceAuthMarkup():`<div class="member-state-error" data-member-error role="alert"><p>会员列表暂时无法读取。</p><button type="button" data-member-retry>重试</button></div>`;
   }
 
   async function loadMemberListPage(version,{append=false}={}){
@@ -115,6 +148,8 @@
       listLoadingMore=false;listMoreError=false;listMoreAuthError=false;
       const result=document.querySelector('[data-member-results]');
       if(result)updateListResults(result,renderListResults(listRows,listHasMore));
+      const share=document.querySelector('[data-member-device-share]');
+      if(share)share.hidden=!window.V14MemberAPI.deviceTransferCode?.();
     }catch(error){
       if(version!==listVersion||route?.page!=='member-list')return;
       listLoadingMore=false;
@@ -539,6 +574,7 @@
     if(target.matches('[data-member-archive-confirm]')){void archiveMember(root,rerender);return;}
     if(target.matches('[data-member-restore]')){void restoreMember(target.dataset.memberRestore,rerender);return;}
     if(target.matches('[data-member-retry]')){scheduleListLoad(0);return;}
+    if(target.matches('[data-member-copy-device]')){void copyDeviceCode(target);return;}
     if(target.matches('[data-member-load-more-members]')){loadMoreMembers();return;}
     if(target.matches('[data-member-detail-retry]')){void loadDetail(root);return;}
     if(target.matches('[data-member-load-more]')){void loadMoreSessions(root);return;}
@@ -555,6 +591,8 @@
       root.addEventListener('click',event=>handleClick(event,root,rerender));
       root.addEventListener('input',event=>{if(event.target.matches('[data-member-search]'))scheduleListLoad();});
       root.addEventListener('submit',event=>{
+        const auth=event.target.closest('[data-member-device-auth]');
+        if(auth){event.preventDefault();void authorizeDevice(auth);return;}
         const form=event.target.closest('[data-member-form]');
         if(!form)return;
         event.preventDefault();void saveForm(form,root,rerender);
