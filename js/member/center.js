@@ -50,6 +50,7 @@
       node.textContent=key==='TOTAL'?total:counts[key];
       node.hidden=false;
     }
+    document.querySelector('.member-directory-total')?.classList.add('is-ready');
   }
 
   function layoutMemberCards(grid){
