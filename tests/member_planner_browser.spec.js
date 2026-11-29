@@ -117,6 +117,26 @@ test('a package queues numbered classes in order and the next one takes the day 
   expect(state.updates).toEqual([{ sessionId: second.id, expectedRevision: 1, patch: { sessionDate: localDate() } }]);
 });
 
+test('the fat-loss preset favours two-leg lifts and member goals with 减脂 pick it by default', async ({ page }) => {
+  const state = await mockApi(page, { flags: [], goals: ['减脂减重'] });
+  await page.goto(`/#/coach/members/${MEMBER_ID}`);
+  await page.locator('.mh-today [data-member-pack-open]').click();
+  const plan = page.locator('[data-member-plan-dialog]');
+  await expect(plan.locator('[data-pack-preset="member"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(plan.locator('.plan-muted').nth(1)).toContainText('减脂 → 大肌群双腿动作多一点');
+  await expect(plan.locator('.plan-split')).toContainText('膝主导：下肢推 4、单腿蹲 1');
+  await plan.locator('[data-pack-preset="even"]').click();
+  await expect(plan.locator('.plan-split')).toContainText('膝主导：下肢推 3、单腿蹲 2');
+  await plan.locator('[data-pack-preset="fatloss"]').click();
+  await expect(plan.locator('[data-pack-preset="fatloss"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(plan.locator('.plan-muted').nth(1)).toContainText('课后有氧建议 30 分钟以上');
+  await expect(plan.locator('.plan-split')).toContainText('髋主导：下肢拉 2、臀伸 2、单腿拉 1');
+  await plan.locator('[data-pack-save]').click();
+  await expect(plan).not.toBeVisible({ timeout: 20000 });
+  const lower = state.saved.map(session => session.sessionTitle.split('｜')[1].split(' + ')[0]);
+  expect(lower.filter(mode => mode.startsWith('单腿')).length).toBe(2);
+});
+
 test('pattern helpers read real class titles', async ({ page }) => {
   await page.goto('/#/coach');
   const result = await page.evaluate(() => [

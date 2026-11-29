@@ -13,6 +13,9 @@
     {key:'push',pair:'pull',label:'上肢推',side:'upper',modes:['horizontal_push','vertical_push'],color:'var(--vb-bucket-support)'},
   ];
   const PACK_SIZES=[8,10,12,15];
+  // Fat loss favours the big two-leg lifts: within each side, two-leg patterns come round more often than single-leg ones.
+  const FATLOSS_MODES={knee:['squat','squat','single_leg_squat'],hip:['hinge','hip_extension','hinge','hip_extension','single_leg_hinge']};
+  const modesFor=(group,emphasis)=>emphasis==='fatloss'&&FATLOSS_MODES[group.key]||group.modes;
   let dialog=null,state=null;
 
   const cfg=()=>window.V14_DATA?.composer||{};
@@ -82,7 +85,9 @@
     const list=goals(member).join('、'),counts={knee:5,hip:5,pull:5,push:5},why=[];
     if(/臀腿|减脂塑形|腰腹/.test(list)){counts.knee=4;counts.hip=6;why.push('臀腿 / 塑形 → 髋主导多一点');}
     if(/体态|肩颈|肩背|圆肩/.test(list)){counts.pull=6;counts.push=4;why.push('体态 / 肩背 → 上肢拉多一点');}
-    return {counts,note:why.join('；')||'按均衡分配'};
+    const emphasis=/减脂/.test(list)?'fatloss':null;
+    if(emphasis)why.push('减脂 → 大肌群双腿动作多一点');
+    return {counts,emphasis,note:why.join('；')||'按均衡分配'};
   }
 
   function scale(counts,total){
@@ -94,8 +99,8 @@
     return out;
   }
 
-  function packSequence(member,counts,total){
-    const order=group=>group.modes;
+  function packSequence(member,counts,total,emphasis=null){
+    const order=group=>modesFor(group,emphasis);
     const sequence=(a,b)=>{
       const out=[],used={a:0,b:0};let last=null;
       const modes={a:order(GROUPS.find(g=>g.key===a)),b:order(GROUPS.find(g=>g.key===b))};
@@ -166,19 +171,19 @@
   function renderPack(){
     const k=state.pack,total=k.total,counts=k.counts;
     const split=group=>{
-      const modes=group.modes,out=modes.map(()=>0);
-      for(let i=0;i<counts[group.key];i+=1)out[i%modes.length]+=1;
-      return modes.map((mode,i)=>out[i]?`${modeName(mode)} ${out[i]}`:null).filter(Boolean).join('、')||'这期不练';
+      const cycle=modesFor(group,k.emphasis),tally=new Map();
+      for(let i=0;i<counts[group.key];i+=1){const mode=cycle[i%cycle.length];tally.set(mode,(tally.get(mode)||0)+1);}
+      return [...tally].map(([mode,count])=>`${modeName(mode)} ${count}`).join('、')||'这期不练';
     };
-    const presets=[['member','按会员推荐'],['even','均衡'],['glute','偏臀腿'],['posture','改善圆肩']].map(([id,label])=>`<button type="button" data-pack-preset="${id}" aria-pressed="${k.preset===id}">${label}</button>`).join('');
+    const presets=[['member','按会员推荐'],['even','均衡'],['fatloss','减脂'],['glute','偏臀腿'],['posture','改善圆肩']].map(([id,label])=>`<button type="button" data-pack-preset="${id}" aria-pressed="${k.preset===id}">${label}</button>`).join('');
     const groups=GROUPS.map(g=>`<li><span class="plan-dot" style="background:${g.color}" aria-hidden="true"></span><span class="plan-group">${g.label}</span><button type="button" data-pack-step="${g.key}" data-pack-delta="-1" aria-label="${g.label}少一节">−</button><b>${counts[g.key]} 节</b><button type="button" data-pack-step="${g.key}" data-pack-delta="1" aria-label="${g.label}多一节">+</button></li>`).join('');
-    const plan=packSequence(state.member,counts,total);
+    const plan=packSequence(state.member,counts,total,k.emphasis);
     const groupOf=mode=>GROUPS.find(g=>g.modes.includes(mode));
     const rows=plan.map((item,index)=>`<li><span class="plan-no">${index+1}</span><span class="plan-dot" style="background:${groupOf(item.lowerMode).color}" aria-hidden="true"></span><span class="plan-dot" style="background:${groupOf(item.upperMode).color}" aria-hidden="true"></span><span class="plan-row-title">${esc(modeName(item.lowerMode))} + ${esc(modeName(item.upperMode))}</span>${index===total-1?'<span class="vb-pill strong">复测</span>':`<span class="vb-pill">${esc(state.plan.level)}</span>`}</li>`).join('');
     return `<header class="plan-head"><div><h2 id="plan-dialog-title">排一期课包</h2><p>${esc(state.member.displayName)} · ${esc(state.plan.level)}</p></div><button type="button" data-plan-back>返回</button></header>
       <section class="plan-card lead"><p class="plan-label">接下来排几节</p><div class="plan-chips four" role="group">${PACK_SIZES.map(size=>`<button type="button" data-pack-size="${size}" aria-pressed="${size===total}">${size} 节</button>`).join('')}</div><p class="plan-muted">按顺序排好，上完一节就接着下一节；最后一节做复测</p>${reminderMarkup()}</section>
       <section class="plan-card"><div class="plan-card-head"><h3>练什么、练多少</h3><span>每节 1 下肢 + 1 上肢</span></div>
-        <div class="plan-chips" role="group" aria-label="比例方案">${presets}</div><p class="plan-muted">${esc(k.preset==='member'?k.memberNote:k.preset==='custom'?'自定义比例':({even:'下肢、上肢各个模式平均分配',glute:'髋主导多，臀伸和单腿拉更多',posture:'上肢拉多、推少，帮助打开肩膀'})[k.preset])}</p>
+        <div class="plan-chips" role="group" aria-label="比例方案">${presets}</div><p class="plan-muted">${esc(k.preset==='member'?k.memberNote:k.preset==='custom'?'自定义比例':({even:'下肢、上肢各个模式平均分配',fatloss:'大肌群双腿动作多、单腿少，消耗更大；课后有氧建议 30 分钟以上',glute:'髋主导多，臀伸和单腿拉更多',posture:'上肢拉多、推少，帮助打开肩膀'})[k.preset])}</p>
         <div class="plan-mix">${ring(counts,total)}<ul class="plan-groups">${groups}</ul></div>
         <ul class="plan-split">${GROUPS.map(g=>`<li><b>${g.label}</b>：${esc(split(g))}</li>`).join('')}</ul>
         <p class="plan-muted">膝主导 + 髋主导 = ${total} 节，上肢拉 + 上肢推 = ${total} 节；加一边，另一边自动减一节</p></section>
@@ -207,7 +212,7 @@
 
   async function savePack(){
     if(state.busy)return;
-    const total=state.pack.total,plan=packSequence(state.member,state.pack.counts,total),start=today();
+    const total=state.pack.total,plan=packSequence(state.member,state.pack.counts,total,state.pack.emphasis),start=today();
     try{
       for(let index=0;index<total;index+=1){
         state.busy=`正在保存 ${index+1}/${total}…`;render();
@@ -238,8 +243,8 @@
     if(target.matches('[data-pack-size]')){k.total=Number(target.dataset.packSize);k.counts=scale(k.counts,k.total);render();return;}
     if(target.matches('[data-pack-preset]')){
       const id=target.dataset.packPreset;
-      const base={member:k.memberCounts,even:{knee:5,hip:5,pull:5,push:5},glute:{knee:3,hip:7,pull:5,push:5},posture:{knee:5,hip:5,pull:7,push:3}}[id];
-      k.preset=id;k.counts=scale(base,k.total);render();return;
+      const base={member:k.memberCounts,even:{knee:5,hip:5,pull:5,push:5},fatloss:{knee:5,hip:5,pull:5,push:5},glute:{knee:3,hip:7,pull:5,push:5},posture:{knee:5,hip:5,pull:7,push:3}}[id];
+      k.preset=id;k.emphasis=id==='fatloss'?'fatloss':id==='member'?k.memberEmphasis:null;k.counts=scale(base,k.total);render();return;
     }
     if(target.matches('[data-pack-step]')){
       const group=GROUPS.find(g=>g.key===target.dataset.packStep),next=k.counts[group.key]+Number(target.dataset.packDelta);
@@ -266,7 +271,7 @@
     const root=ensureDialog(),suggestion=recommend(member,sessions),defaults=packDefaults(member);
     state={member,onSaved,view,busy:false,isRecommended:true,reasons:suggestion.reasons,
       plan:{level:suggestion.level,lowerMode:suggestion.lowerMode,upperMode:suggestion.upperMode,coreDemand:suggestion.coreDemand},
-      pack:{total:10,counts:scale(defaults.counts,10),memberCounts:defaults.counts,memberNote:defaults.note,preset:'member'}};
+      pack:{total:10,counts:scale(defaults.counts,10),memberCounts:defaults.counts,memberNote:defaults.note,memberEmphasis:defaults.emphasis,emphasis:defaults.emphasis,preset:'member'}};
     render();
     if(!root.open)root.showModal();
     root.scrollTop=0;
