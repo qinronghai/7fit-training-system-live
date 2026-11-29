@@ -413,6 +413,58 @@ export function createMemberApi({ auth, repository, now = () => new Date(), crea
         return json({ context: deriveMemberTrainingContext(member, sessions, { generatedAt: timestamp, today, totalCompleted }) });
       }
 
+      if (request.method === 'GET' && action === 'list-member-activity') {
+        // When each member last trained and how often this month, for sorting the member list.
+        const today = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('today') || '') ? url.searchParams.get('today') : timestamp.slice(0, 10);
+        const since = new Date(`${today}T00:00:00Z`);
+        since.setUTCDate(since.getUTCDate() - 180);
+        const rows = await repository.listCompletedSessionSummaries(since.toISOString().slice(0, 10));
+        const byMember = new Map();
+        for (const row of rows) {
+          const record = byMember.get(row.memberId) || { memberId: row.memberId, lastSessionDate: null, lastSessionTitle: null, thisMonthSessions: 0 };
+          if (!record.lastSessionDate || row.sessionDate > record.lastSessionDate) {
+            record.lastSessionDate = row.sessionDate;
+            record.lastSessionTitle = row.sessionTitle || null;
+          }
+          if (String(row.sessionDate).slice(0, 7) === today.slice(0, 7)) record.thisMonthSessions += 1;
+          byMember.set(row.memberId, record);
+        }
+        return json({ activity: [...byMember.values()] });
+      }
+
+      if (request.method === 'POST' && action === 'amend-completed-session') {
+        // After-class corrections: the note, the member summary, and each item's recorded dose.
+        const id = body.sessionId || '';
+        if (!isUuid(id) || !safeExpectedRevision(body.expectedRevision)) return apiError('invalid_session', 400);
+        const patch = isRecord(body.patch) ? body.patch : {};
+        if (Object.keys(patch).some(key => !['coachNote', 'memberCopyText'].includes(key))) return apiError('invalid_session', 400, ['patch']);
+        for (const key of ['coachNote', 'memberCopyText']) {
+          const max = key === 'coachNote' ? 4000 : 12000;
+          if (patch[key] !== undefined && patch[key] !== null && (typeof patch[key] !== 'string' || patch[key].length > max)) return apiError('invalid_session', 400, [key]);
+        }
+        const existing = await repository.getSession(id);
+        if (!existing) return apiError('session_not_found', 404);
+        if (existing.session.status !== 'COMPLETED') return apiError('invalid_transition', 409);
+        if (existing.session.revision !== body.expectedRevision) return apiError('stale_update', 409);
+        const itemPatches = body.items === undefined ? [] : body.items;
+        if (!Array.isArray(itemPatches) || itemPatches.length > 80) return apiError('invalid_session', 400, ['items']);
+        const stored = new Map(existing.items.map(item => [item.id, item]));
+        const amended = [];
+        for (const itemPatch of itemPatches) {
+          if (!isRecord(itemPatch) || !stored.has(itemPatch.id) || Object.keys(itemPatch).some(key => !['id', 'sets', 'reps', 'loadKg', 'completed', 'note'].includes(key))) {
+            return apiError('invalid_session', 400, ['items']);
+          }
+          const next = { ...stored.get(itemPatch.id) };
+          for (const key of ['sets', 'reps', 'loadKg', 'completed', 'note']) if (itemPatch[key] !== undefined) next[key] = itemPatch[key];
+          const checked = validateTrainingSessionItem(next);
+          if (!checked.ok) return apiError('invalid_session', 400, [`items.${next.sortOrder}`]);
+          amended.push(next);
+        }
+        const result = await repository.amendCompletedSession({ sessionId: id, expectedRevision: body.expectedRevision, patch, items: amended, updatedAt: timestamp });
+        if (!result) return apiError('stale_update', 409);
+        return json(result);
+      }
+
       if (request.method === 'GET' && action === 'list-body-measurements') {
         const memberId = url.searchParams.get('memberId') || '';
         if (!isUuid(memberId)) return apiError('invalid_member', 400, ['memberId']);

@@ -40,7 +40,8 @@ test('the default directory uses the real API only after authorizing this browse
   await expect(page.locator('[data-member-auth-recovery]')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('link', { name: '正式库验收样例' })).toBeVisible();
-  expect(requests).toEqual(['redeem-device', 'redeem-device', 'list-members', 'list-members']);
+  // The directory also reads member activity alongside each list load.
+  expect(requests.filter(action => action !== 'list-member-activity')).toEqual(['redeem-device', 'redeem-device', 'list-members', 'list-members']);
   expect(await page.evaluate(() => sessionStorage.getItem('7fit_member_pending_device'))).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('7fit_case_admin_session'))).toBeNull();
 });

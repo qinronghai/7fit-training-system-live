@@ -168,6 +168,7 @@ async function mockMemberApi(page, state = {}) {
         : { status: 'ACTIVE', archivedAt: null });
       return respond({ member: value });
     }
+    if (action === 'list-member-activity') return respond({ activity: state.activity || [] });
     if (action === 'list-body-measurements') return respond({ measurements: state.measurements || [] });
     if (action === 'get-member-training-context') {
       if (state.contextWait) await state.contextWait;

@@ -60,6 +60,7 @@ async function installReleaseApi(page) {
       state.members = [member];
       return response(route, { member });
     }
+    if (action === 'list-member-activity') return response(route, { activity: [] });
     if (action === 'list-body-measurements') return response(route, { measurements: [] });
     if (action === 'get-member-training-context') {
       const member = state.members.find(value => value.id === url.searchParams.get('memberId'));
