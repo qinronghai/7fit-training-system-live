@@ -27,6 +27,7 @@ const sampleMember = {
     preferredEquipment: [],
     notes: null,
   },
+  profileDetails: { schemaVersion: 1 },
 };
 
 const memberStatus = member => member.archivedAt ? 'ARCHIVED' : member.status;
@@ -53,6 +54,8 @@ export function createDemoRepository({ members: initialMembers, sessions: initia
       .sort((a, b) => b.session.sessionDate.localeCompare(a.session.sessionDate)
         || b.session.createdAt.localeCompare(a.session.createdAt) || a.session.id.localeCompare(b.session.id));
   }
+
+  const measurements = new Map();
 
   function requirePlannedSession(id, revision) {
     const record = sessions.get(id);
@@ -118,6 +121,13 @@ export function createDemoRepository({ members: initialMembers, sessions: initia
       sessions.delete(sessionId);
       return { sessionId, revision: expectedRevision + 1, status: 'DELETED', deleted: true };
     },
+    async countCompletedSessions(memberId) { return matchingSessions(memberId, 'COMPLETED').length; },
+    async listBodyMeasurements(memberId) {
+      return [...measurements.values()].filter(row => row.memberId === memberId)
+        .sort((a, b) => b.measuredOn.localeCompare(a.measuredOn) || b.createdAt.localeCompare(a.createdAt));
+    },
+    async saveBodyMeasurement(measurement) { measurements.set(measurement.id, measurement); return measurement; },
+    async deleteBodyMeasurement(id) { return measurements.delete(id); },
   };
 
   return {

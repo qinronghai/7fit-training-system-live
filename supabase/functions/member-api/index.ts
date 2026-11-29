@@ -34,8 +34,26 @@ const ITEM_COLUMNS = [
 ].join(",");
 const MEMBER_COLUMNS = [
   "id", "schema_version", "display_name", "status", "training_level", "primary_goal",
-  "training_profile", "coach_notes", "created_at", "updated_at", "archived_at",
+  "training_profile", "profile_details", "coach_notes", "created_at", "updated_at", "archived_at",
 ].join(",");
+
+const BODY_COLUMN_MAP: Record<string, string> = {
+  weightKg: "weight_kg", bodyFatPct: "body_fat_pct", skeletalMuscleKg: "skeletal_muscle_kg", waistCm: "waist_cm",
+  hipCm: "hip_cm", thighCm: "thigh_cm", upperArmCm: "upper_arm_cm", chestCm: "chest_cm", restingHr: "resting_hr",
+};
+const BODY_COLUMNS = ["id", "member_id", "schema_version", "measured_on", "note", "created_at", ...Object.values(BODY_COLUMN_MAP)].join(",");
+
+function fromDbBodyMeasurement(row: any) {
+  if (!row) return null;
+  const value: Record<string, unknown> = {
+    schemaVersion: row.schema_version, id: row.id, memberId: row.member_id, measuredOn: row.measured_on,
+    note: row.note, createdAt: row.created_at,
+  };
+  for (const [key, column] of Object.entries(BODY_COLUMN_MAP)) {
+    if (row[column] !== null && row[column] !== undefined) value[key] = Number(row[column]);
+  }
+  return value;
+}
 
 function throwOnError(error: unknown) {
   if (error) throw error;
@@ -51,6 +69,7 @@ function fromDbMember(row: any) {
     trainingLevel: row.training_level,
     primaryGoal: row.primary_goal,
     trainingProfile: row.training_profile,
+    profileDetails: row.profile_details || { schemaVersion: 1 },
     coachNotes: row.coach_notes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -67,6 +86,7 @@ function toDbMember(member: any) {
     training_level: member.trainingLevel,
     primary_goal: member.primaryGoal,
     training_profile: member.trainingProfile,
+    profile_details: member.profileDetails || { schemaVersion: 1 },
     coach_notes: member.coachNotes,
     created_at: member.createdAt,
     updated_at: member.updatedAt,
@@ -168,6 +188,7 @@ const repository = {
     if (patch.status !== undefined) payload.status = patch.status;
     if (patch.archivedAt !== undefined) payload.archived_at = patch.archivedAt;
     if (patch.updatedAt !== undefined) payload.updated_at = patch.updatedAt;
+    if (patch.profileDetails !== undefined) payload.profile_details = patch.profileDetails;
     const { data, error } = await supabase.from("members").update(payload).eq("id", id).select(MEMBER_COLUMNS).maybeSingle();
     throwOnError(error);
     return fromDbMember(data);
@@ -198,7 +219,7 @@ const repository = {
 
   async getCompletedSessionsForContext(memberId: string, limit: number) {
     const contextColumns = ["id", "member_id", "session_date", "status", "template_key", "session_title", "completed_at"].join(",");
-    const contextItemColumns = ["id", "session_id", "phase", "sort_order", "planned_action_id", "planned_action_snapshot", "performed_action_id", "performed_action_snapshot", "sets", "reps", "load_kg", "completed"].join(",");
+    const contextItemColumns = ["id", "session_id", "phase", "slot_key", "sort_order", "planned_action_id", "planned_action_snapshot", "performed_action_id", "performed_action_snapshot", "planned_prescription_snapshot", "sets", "reps", "load_kg", "completed"].join(",");
     const { data, error } = await supabase.from("training_sessions")
       .select(`${contextColumns},items:training_session_items(${contextItemColumns})`)
       .eq("member_id", memberId)
@@ -221,7 +242,9 @@ const repository = {
         id: item.id,
         sessionId: item.session_id,
         phase: item.phase,
+        slotKey: item.slot_key,
         sortOrder: item.sort_order,
+        plannedPrescriptionSnapshot: item.planned_prescription_snapshot,
         plannedActionId: item.planned_action_id,
         plannedActionSnapshot: item.planned_action_snapshot,
         performedActionId: item.performed_action_id,
@@ -232,6 +255,42 @@ const repository = {
         completed: item.completed,
       })),
     }));
+  },
+
+  async countCompletedSessions(memberId: string) {
+    const { count, error } = await supabase.from("training_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("member_id", memberId)
+      .eq("status", "COMPLETED");
+    throwOnError(error);
+    return count ?? 0;
+  },
+
+  async listBodyMeasurements(memberId: string) {
+    const { data, error } = await supabase.from("member_body_measurements").select(BODY_COLUMNS)
+      .eq("member_id", memberId)
+      .order("measured_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(100);
+    throwOnError(error);
+    return (data || []).map(fromDbBodyMeasurement);
+  },
+
+  async saveBodyMeasurement(measurement: any) {
+    const row: Record<string, unknown> = {
+      id: measurement.id, member_id: measurement.memberId, schema_version: 1, measured_on: measurement.measuredOn,
+      note: measurement.note ?? null, created_at: measurement.createdAt,
+    };
+    for (const [key, column] of Object.entries(BODY_COLUMN_MAP)) row[column] = measurement[key] ?? null;
+    const { data, error } = await supabase.from("member_body_measurements").insert(row).select(BODY_COLUMNS).single();
+    throwOnError(error);
+    return fromDbBodyMeasurement(data);
+  },
+
+  async deleteBodyMeasurement(id: string) {
+    const { data, error } = await supabase.from("member_body_measurements").delete().eq("id", id).select("id");
+    throwOnError(error);
+    return (data || []).length > 0;
   },
 
   async savePlannedSession(snapshot: unknown) {

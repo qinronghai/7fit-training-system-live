@@ -1,11 +1,14 @@
 import {
+  BODY_METRICS,
   deriveMemberTrainingContext,
+  validateBodyMeasurement,
   validateMember,
   validateTrainingSession,
   validateTrainingSessionItem,
 } from '../_shared/member-domain.mjs';
 
-const MEMBER_INPUT_KEYS = new Set(['id', 'displayName', 'trainingLevel', 'primaryGoal', 'trainingProfile', 'coachNotes']);
+const MEMBER_INPUT_KEYS = new Set(['id', 'displayName', 'trainingLevel', 'primaryGoal', 'trainingProfile', 'profileDetails', 'coachNotes']);
+const BODY_INPUT_KEYS = new Set(['memberId', 'measuredOn', 'note', ...Object.keys(BODY_METRICS)]);
 const SESSION_PATCH_KEYS = new Set(['sessionDate', 'coachNote', 'memberCopyText']);
 const PERFORMED_ITEM_KEYS = new Set(['id', 'performedActionId', 'performedActionSnapshot', 'performedPrescription', 'sets', 'reps', 'loadKg', 'rir', 'rpe', 'completed', 'note']);
 const SESSION_SUMMARY_KEYS = Object.freeze([
@@ -97,6 +100,11 @@ function normalizeMember(input, existing, timestamp, createId) {
     trainingLevel: input.trainingLevel === undefined ? (existing?.trainingLevel ?? null) : input.trainingLevel,
     primaryGoal: input.primaryGoal === undefined ? (existing?.primaryGoal ?? null) : input.primaryGoal,
     trainingProfile,
+    profileDetails: input.profileDetails === undefined
+      ? (existing?.profileDetails ?? { schemaVersion: 1 })
+      : isRecord(input.profileDetails)
+        ? { ...(existing?.profileDetails || {}), ...input.profileDetails, schemaVersion: 1 }
+        : input.profileDetails,
     coachNotes: input.coachNotes === undefined ? (existing?.coachNotes ?? null) : input.coachNotes,
     createdAt: existing?.createdAt || timestamp,
     updatedAt: timestamp,
@@ -397,8 +405,44 @@ export function createMemberApi({ auth, repository, now = () => new Date(), crea
         if (!isUuid(memberId)) return apiError('invalid_member', 400, ['memberId']);
         const member = await repository.getMember(memberId);
         if (!member) return apiError('member_not_found', 404);
-        const sessions = await repository.getCompletedSessionsForContext(memberId, 12);
-        return json({ context: deriveMemberTrainingContext(member, sessions, { generatedAt: timestamp }) });
+        const [sessions, totalCompleted] = await Promise.all([
+          repository.getCompletedSessionsForContext(memberId, 12),
+          repository.countCompletedSessions ? repository.countCompletedSessions(memberId) : undefined,
+        ]);
+        const today = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('today') || '') ? url.searchParams.get('today') : undefined;
+        return json({ context: deriveMemberTrainingContext(member, sessions, { generatedAt: timestamp, today, totalCompleted }) });
+      }
+
+      if (request.method === 'GET' && action === 'list-body-measurements') {
+        const memberId = url.searchParams.get('memberId') || '';
+        if (!isUuid(memberId)) return apiError('invalid_member', 400, ['memberId']);
+        if (!await repository.getMember(memberId)) return apiError('member_not_found', 404);
+        return json({ measurements: await repository.listBodyMeasurements(memberId) });
+      }
+
+      if (request.method === 'POST' && action === 'save-body-measurement') {
+        if (!isRecord(body) || Object.keys(body).some(key => !BODY_INPUT_KEYS.has(key))) return apiError('invalid_measurement', 400, ['body']);
+        const member = isUuid(body.memberId) ? await repository.getMember(body.memberId) : null;
+        if (!member) return apiError('member_not_found', 404);
+        const measurement = { schemaVersion: 1, id: createId(), memberId: member.id, measuredOn: body.measuredOn || timestamp.slice(0, 10), note: body.note ?? null, createdAt: timestamp };
+        for (const key of Object.keys(BODY_METRICS)) if (body[key] !== undefined && body[key] !== null && body[key] !== '') measurement[key] = body[key];
+        const checked = validateBodyMeasurement(measurement);
+        if (!checked.ok) return apiError('invalid_measurement', 400, readValidationErrors(checked));
+        const saved = await repository.saveBodyMeasurement(measurement);
+        // The profile weight follows the newest weigh-in.
+        if (measurement.weightKg !== undefined) {
+          const latest = (await repository.listBodyMeasurements(member.id)).find(row => row.weightKg !== undefined && row.weightKg !== null);
+          if (latest?.id === saved.id) {
+            await repository.updateMember(member.id, { profileDetails: { schemaVersion: 1, ...(member.profileDetails || {}), weightKg: measurement.weightKg }, updatedAt: timestamp });
+          }
+        }
+        return json({ measurement: saved });
+      }
+
+      if (request.method === 'POST' && action === 'delete-body-measurement') {
+        if (!isUuid(body?.id)) return apiError('invalid_measurement', 400, ['id']);
+        const deleted = await repository.deleteBodyMeasurement(body.id);
+        return deleted ? json({ deleted: true }) : apiError('measurement_not_found', 404);
       }
 
       return apiError('not_found', 404);
