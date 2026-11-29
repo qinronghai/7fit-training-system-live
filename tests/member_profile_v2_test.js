@@ -60,6 +60,11 @@ async function main() {
     session('s3', '2026-10-20', [item('f', 'A', 'squat', 3, 12)]),
   ], { today: '2026-11-29', totalCompleted: 24 });
   assert.deepEqual(context.stats, { last4WeeksSessions: 2, thisMonthSessions: 2, setsByBucket: { lower: 6, upper: 5, support: 0, core: 2 }, totalCompletedSessions: 24 });
+  const planned = domain.deriveMemberTrainingContext({ id: MEMBER_ID }, [
+    session('p1', '2026-11-25', [{ ...item('g', 'A', 'squat', null, null), plannedPrescriptionSnapshot: { schemaVersion: 1, sets: null, rawText: '3组 × 12次左右' } },
+      { ...item('h', 'CORE', 'plank', null, null), plannedPrescriptionSnapshot: { schemaVersion: 1, sets: null, rawText: '2–3组 × 30秒' } }]),
+  ], { today: '2026-11-29' });
+  assert.deepEqual(planned.stats.setsByBucket, { lower: 3, upper: 0, support: 0, core: 2 }, 'sets fall back to the planned text');
   assert.deepEqual(context.actionProgress.map(record => [record.actionId, record.points.map(point => point.loadKg)]), [['squat', [12, 14, 16]], ['press', [10, 12]]]);
   console.log('member_profile_v2_test: PASS');
 }

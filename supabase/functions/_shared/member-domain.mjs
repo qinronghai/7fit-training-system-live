@@ -451,7 +451,10 @@ function statBucket(item) {
 function recordedSets(item) {
   if (Number.isInteger(item.sets) && item.sets >= 0) return item.sets;
   const planned = item.plannedPrescriptionSnapshot?.sets;
-  return Number.isInteger(planned) && planned >= 0 ? planned : 0;
+  if (Number.isInteger(planned) && planned >= 0) return planned;
+  // Completed as planned without a set count: read the lower bound from text such as "2–3组 × 12次".
+  const match = String(item.plannedPrescriptionSnapshot?.rawText || '').match(/(\d+)\s*(?:[–-]\s*\d+\s*)?组/);
+  return match ? Number(match[1]) : 0;
 }
 
 function shiftDate(isoDate, days) {
