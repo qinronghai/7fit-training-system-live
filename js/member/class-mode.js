@@ -305,6 +305,11 @@
     if(!root.open)root.showModal();
     try{
       const data=await window.V14MemberAPI.getSession(sessionId);
+      // A queued class from a package keeps a placeholder date; it takes the day it is actually taught.
+      const day=window.V14MemberSnapshots?.localDate?.();
+      if(data.session.status==='PLANNED'&&day&&data.session.sessionDate!==day){
+        data.session=await window.V14MemberAPI.updateSession(data.session.id,data.session.revision,{sessionDate:day});
+      }
       const memberId=data.session.memberId;
       const [member,context]=await Promise.all([
         window.V14MemberAPI.getMember(memberId).catch(()=>null),

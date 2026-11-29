@@ -212,7 +212,7 @@ test('Member-first and Template-first F111 complete the local release flow', asy
   await expect(lastPractice).toContainText(replacementName);
   await expect(lastPractice).toContainText('3 组 × 10 次 × 20 kg');
   // The today card leads the page, above the last practice.
-  await expect(page.locator('.mh-today').getByText('编今天的课')).toBeInViewport();
+  await expect(page.locator('.mh-today [data-member-next-session]')).toBeInViewport();
 
   const plannedActionBeforeMetadataChange = structuredClone(plannedBefore.plannedActionSnapshot);
   const performedActionBeforeMetadataChange = structuredClone(completedItem.performedActionSnapshot);
