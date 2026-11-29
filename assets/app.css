@@ -2527,3 +2527,21 @@ body:has(.f111-workspace) .f111-action-drawer-close{width:44px;height:44px;flex-
   .f111-workspace .f111-course-output-actions{grid-template-columns:56px minmax(0,1.6fr) minmax(6.5rem,1fr)}
   .f111-workspace .has-member .f111-course-output-actions{grid-template-columns:56px minmax(0,1fr) minmax(0,1.6fr)}
 }
+/* Member access for home-screen installs: paste a grant here, copy one from an authorized browser. */
+.member-directory-total:has([data-member-count="TOTAL"]:empty){visibility:hidden}
+.member-device-auth{display:grid;gap:10px;padding:18px 16px;border-radius:16px;background:var(--surface)}
+.member-device-auth>p[role="alert"]{margin:0;font-size:15px;font-weight:700;color:var(--ink)}
+.member-device-auth label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}
+.member-device-auth input{min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.member-device-auth-hint{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.member-device-auth-error{margin:0;font-size:13px;font-weight:700;color:var(--ink)}
+.member-device-auth-actions{display:grid;grid-template-columns:1fr auto;gap:8px}
+.member-device-auth button{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--purple-dark);color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.member-device-auth button[data-member-retry]{background:var(--bg);color:var(--ink)}
+.member-device-auth button:disabled{opacity:.6}
+.member-device-share{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:18px;padding:0 4px}
+.member-device-share[hidden]{display:none}
+.member-device-share button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--purple-dark);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.member-device-share span{font-size:12px;color:var(--muted)}
+.member-device-auth .member-auth-recovery{color:var(--ink)!important;font-size:15px;font-weight:700}
+.member-device-auth input::placeholder{color:var(--muted);font-weight:400}

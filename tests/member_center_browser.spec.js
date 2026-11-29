@@ -338,7 +338,7 @@ test('expired staff sessions require authorization from both the member list and
   const state = await mockMemberApi(page, { unauthorizedList: true, failMember: true });
   await page.goto('/#/coach/members');
   let recovery = page.locator('[data-member-auth-recovery]');
-  await expect(recovery).toContainText('此浏览器尚未获得真实会员访问权限');
+  await expect(recovery).toContainText('此设备还没有会员访问权限');
   await expect(page.locator('[data-member-retry]')).toBeVisible();
   page.memberConsoleErrors=[];
 
@@ -349,7 +349,7 @@ test('expired staff sessions require authorization from both the member list and
 
   await page.evaluate(memberId => { location.hash = `#/coach/members/${memberId}`; }, MEMBER_ID);
   recovery = page.locator('[data-member-auth-recovery]');
-  await expect(recovery).toContainText('此浏览器尚未获得真实会员访问权限');
+  await expect(recovery).toContainText('此设备还没有会员访问权限');
   await expect(page.locator('[data-member-detail-retry]')).toBeVisible();
   page.memberConsoleErrors=[];
   state.failMember = false;
@@ -930,7 +930,7 @@ test('Member-first F111 requires authorization when the staff session expires', 
   const state = await mockMemberApi(page, { failContext: true, unauthorizedContext: true });
   await page.goto(`/#/coach/f111?memberId=${MEMBER_ID}&level=L2`);
   const panel = page.locator('[data-member-first-context]');
-  await expect(panel.getByRole('alert')).toContainText('此浏览器尚未获得真实会员访问权限');
+  await expect(panel.getByRole('alert')).toContainText('此设备还没有会员访问权限');
   page.memberConsoleErrors=[];
   state.failContext = false;
   state.unauthorizedContext = false;

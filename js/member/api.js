@@ -125,8 +125,34 @@
     return request('list-members',{query:{search,status:status||'',includeArchived:includeArchived?'true':'',includeCounts:includeCounts?'true':'',limit,offset}});
   }
 
+  // Home-screen apps keep their own storage, so a device authorized in the browser
+  // hands its grant over as a pasted code, and a fresh enrollment link can be pasted too.
+  function deviceTransferCode(){
+    const session=getSession();
+    return session&&session===deviceSession?`${session.token}.${Date.parse(session.expiresAt)}`:'';
+  }
+
+  async function authorizeDevice(input){
+    const text=String(input||'').trim();
+    const enrollment=text.match(/menroll_[A-Za-z0-9_-]{43}/)?.[0];
+    if(enrollment){
+      const bytes=crypto.getRandomValues(new Uint8Array(32));
+      pendingDevice={code:enrollment,token:'mdev_'+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+      return redeemPendingDevice();
+    }
+    const transfer=text.match(/(mdev_[A-Za-z0-9_-]{43})(?:\.(\d{12,14}))?/);
+    if(!transfer)throw new MemberApiError('invalid_device_code',400);
+    const expires=Number(transfer[2])||Date.now()+30*86400*1000;
+    if(!(expires>Date.now()))throw new MemberApiError('invalid_device_enrollment',401);
+    deviceSession={token:transfer[1],expiresAt:new Date(expires).toISOString()};
+    try{window.localStorage.setItem(DEVICE_SESSION_KEY,JSON.stringify(deviceSession));}catch(_){}
+    return deviceSession;
+  }
+
   const api={
     isDemo:localPreview||browserDemo,
+    deviceTransferCode,
+    authorizeDevice,
     request,
     listMembers(options){return listMemberDirectory(options).then(value=>value.members||[]);},
     listMemberDirectory,
