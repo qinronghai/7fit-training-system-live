@@ -59,15 +59,17 @@ test.afterEach(async ({ page }) => {
   expect(page.errors).toEqual([]);
 });
 
-test('planning today rotates away from the last class and the lower-back flag, then saves a full session', async ({ page }) => {
+test('planning today rotates away from the last class, only reminds about health flags, then saves a full session', async ({ page }) => {
   const state = await mockApi(page);
   await page.goto(`/#/coach/members/${MEMBER_ID}`);
   await page.locator('.mh-today [data-member-plan-open]').click();
   const plan = page.locator('[data-member-plan-dialog]');
-  // Last class was 下肢推 + 水平推: today avoids both, and the lower-back flag rules out 下肢拉.
-  await expect(plan.locator('[data-plan-lower][aria-pressed="true"]')).not.toHaveText(/下肢推|下肢拉/);
+  // Last class was 下肢推 + 水平推: today rotates away from both. Health flags are a reminder only.
+  await expect(plan.locator('[data-plan-lower][aria-pressed="true"]')).toHaveText('下肢拉');
   await expect(plan.locator('[data-plan-upper][aria-pressed="true"]')).toHaveText(/拉/);
-  await expect(plan.locator('.plan-reasons')).toContainText('腰椎问题');
+  await expect(plan.locator('.plan-reminder')).toContainText('腰椎问题');
+  await expect(plan.locator('.plan-reminder')).toContainText('请自己斟酌');
+  await expect(plan.locator('.plan-reasons')).not.toContainText('腰椎问题');
   await plan.locator('[data-plan-lower="single_leg_squat"]').click();
   await expect(plan.locator('.plan-card.lead h3')).toContainText('单腿蹲');
   await expect(plan.locator('.plan-slots li')).toHaveCount(8);
@@ -94,11 +96,12 @@ test('a package queues numbered classes in order and the next one takes the day 
   await expect(plan.locator('[data-pack-step="knee"]').first().locator('xpath=..')).toContainText('4 节');
   await expect(plan.locator('[data-pack-step="hip"]').first().locator('xpath=..')).toContainText('4 节');
   await expect(plan.locator('.plan-rows li').last()).toContainText('复测');
+  await expect(plan.locator('.plan-reminder')).toContainText('腰椎问题');
   await plan.locator('[data-pack-save]').click();
   await expect(plan).not.toBeVisible({ timeout: 20000 });
   expect(state.saved.map(session => session.sessionTitle.split('｜')[0])).toEqual(['第 1/8 节', '第 2/8 节', '第 3/8 节', '第 4/8 节', '第 5/8 节', '第 6/8 节', '第 7/8 节', '第 8/8 节（复测）']);
   expect(state.saved.map(session => session.sessionDate)).toEqual(Array.from({ length: 8 }, (_, index) => localDate(index)));
-  expect(state.saved.some(session => session.sessionTitle.includes('下肢拉')), 'the lower-back flag keeps heavy hinges out').toBeFalsy();
+  expect(state.saved.some(session => session.sessionTitle.includes('下肢拉')), 'health flags never remove patterns on their own').toBeTruthy();
   for (let index = 1; index < 8; index += 1) {
     const [lower] = state.saved[index].sessionTitle.split('｜')[1].split(' + ');
     const [previous] = state.saved[index - 1].sessionTitle.split('｜')[1].split(' + ');

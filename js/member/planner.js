@@ -41,21 +41,18 @@
     return counts;
   }
 
-  // Health flags steer away from patterns that load the problem area.
-  function avoidance(member){
-    const list=flags(member),avoid=new Set(),notes=[];
-    if(list.includes('腰椎问题')){avoid.add('hinge');notes.push('腰椎问题：避开大重量硬拉，髋主导优先臀伸、单腿拉');}
-    if(list.includes('膝关节问题')){avoid.add('single_leg_squat');notes.push('膝关节问题：少排单腿蹲');}
-    if(list.includes('肩关节问题')){avoid.add('vertical_push');notes.push('肩关节问题：避开过顶推');}
-    return {avoid,notes};
+  // Health flags and movement limits are shown as reminders; the coach decides what to change.
+  function reminders(member){
+    const limits=member?.trainingProfile?.movementConstraints||[];
+    return [...flags(member),...limits];
   }
 
   function recommend(member,sessions){
     const completed=(sessions||[]).filter(session=>session.status==='COMPLETED');
     const last=completed[0]?patternsOf(completed[0]):{lower:null,upper:null};
-    const counts=recentCounts(completed),{avoid,notes}=avoidance(member);
+    const counts=recentCounts(completed);
     const pick=(keys,lastKey,preferPull)=>keys.slice().sort((a,b)=>{
-      const score=key=>(counts[key]||0)*10+(key===lastKey?100:0)+(avoid.has(key)?50:0)+(preferPull!==undefined&&(key.endsWith('pull')!==preferPull)?5:0)+keys.indexOf(key)*0.1;
+      const score=key=>(counts[key]||0)*10+(key===lastKey?100:0)+(preferPull!==undefined&&(key.endsWith('pull')!==preferPull)?5:0)+keys.indexOf(key)*0.1;
       return score(a)-score(b);
     })[0];
     const lowerMode=pick(LOWER,last.lower);
@@ -65,7 +62,6 @@
     if(completed[0])reasons.push(`上次 ${String(completed[0].sessionDate).slice(5).replace('-','.')} 练了 ${modeName(last.lower)||'—'} + ${modeName(last.upper)||'—'}，今天换一换`);
     else reasons.push('还没有上课记录，从基础组合开始');
     reasons.push(`最近 4 周 ${modeName(lowerMode)} ${counts[lowerMode]||0} 次、${modeName(upperMode)} ${counts[upperMode]||0} 次`);
-    reasons.push(...notes);
     return {lowerMode,upperMode,level,coreDemand:window.V14Composer.defaultCoreDemand(level,lowerMode,upperMode),reasons};
   }
 
@@ -86,7 +82,6 @@
     const list=goals(member).join('、'),counts={knee:5,hip:5,pull:5,push:5},why=[];
     if(/臀腿|减脂塑形|腰腹/.test(list)){counts.knee=4;counts.hip=6;why.push('臀腿 / 塑形 → 髋主导多一点');}
     if(/体态|肩颈|肩背|圆肩/.test(list)){counts.pull=6;counts.push=4;why.push('体态 / 肩背 → 上肢拉多一点');}
-    if(flags(member).includes('腰椎问题'))why.push('腰椎问题 → 髋主导以臀伸、单腿拉为主');
     return {counts,note:why.join('；')||'按均衡分配'};
   }
 
@@ -99,15 +94,8 @@
     return out;
   }
 
-  // A group's patterns without the ones a health flag rules out, unless that would leave none.
-  function groupModes(group,avoid){
-    const allowed=group.modes.filter(mode=>!avoid.has(mode));
-    return allowed.length?allowed:group.modes;
-  }
-
   function packSequence(member,counts,total){
-    const {avoid}=avoidance(member);
-    const order=group=>groupModes(group,avoid);
+    const order=group=>group.modes;
     const sequence=(a,b)=>{
       const out=[],used={a:0,b:0};let last=null;
       const modes={a:order(GROUPS.find(g=>g.key===a)),b:order(GROUPS.find(g=>g.key===b))};
@@ -137,6 +125,11 @@
     }).join('');
   }
 
+  function reminderMarkup(){
+    const list=reminders(state.member);
+    return list.length?`<p class="plan-reminder"><b>注意</b><span>${list.map(esc).join('、')}</span><small>系统不会自动避开，请自己斟酌</small></p>`:'';
+  }
+
   function renderToday(){
     const p=state.plan;
     let preview='';
@@ -150,7 +143,7 @@
     const href=`#/coach/f111?memberId=${encodeURIComponent(state.member.id)}&amp;level=${p.level}&amp;lower=${p.lowerMode}&amp;upper=${p.upperMode}&amp;core=${p.coreDemand}`;
     return `<header class="plan-head"><div><h2 id="plan-dialog-title">排今天的课</h2><p>${esc(state.member.displayName)} · ${p.level}</p></div><button type="button" data-plan-close>取消</button></header>
       <section class="plan-card lead"><p class="vb-label">${state.isRecommended?'按轮换推荐':'已调整'}</p><h3>${esc(modeName(p.lowerMode))} + ${esc(modeName(p.upperMode))}</h3><p class="plan-muted">核心：${esc(coreName(p.coreDemand))} · 约 60 分钟</p>
-        <ul class="plan-reasons">${state.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul></section>
+        <ul class="plan-reasons">${state.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>${reminderMarkup()}</section>
       <section class="plan-card"><p class="plan-label">下肢</p>${chipRow('lower',LOWER,p.lowerMode)}<p class="plan-label">上肢</p>${chipRow('upper',UPPER,p.upperMode)}
         <details class="plan-fold"><summary>等级 ${p.level} · 核心 ${esc(coreName(p.coreDemand))}<em>调整</em></summary><p class="plan-label">等级</p><div class="plan-chips" role="group">${levels}</div><p class="plan-label">核心</p><div class="plan-chips" role="group">${cores}</div></details>
         <button type="button" class="plan-link" data-plan-pack-open>一次排一期（8–15 节）<span aria-hidden="true">›</span></button></section>
@@ -171,9 +164,9 @@
   }
 
   function renderPack(){
-    const k=state.pack,total=k.total,counts=k.counts,{avoid}=avoidance(state.member);
+    const k=state.pack,total=k.total,counts=k.counts;
     const split=group=>{
-      const modes=groupModes(group,avoid),out=modes.map(()=>0);
+      const modes=group.modes,out=modes.map(()=>0);
       for(let i=0;i<counts[group.key];i+=1)out[i%modes.length]+=1;
       return modes.map((mode,i)=>out[i]?`${modeName(mode)} ${out[i]}`:null).filter(Boolean).join('、')||'这期不练';
     };
@@ -182,8 +175,8 @@
     const plan=packSequence(state.member,counts,total);
     const groupOf=mode=>GROUPS.find(g=>g.modes.includes(mode));
     const rows=plan.map((item,index)=>`<li><span class="plan-no">${index+1}</span><span class="plan-dot" style="background:${groupOf(item.lowerMode).color}" aria-hidden="true"></span><span class="plan-dot" style="background:${groupOf(item.upperMode).color}" aria-hidden="true"></span><span class="plan-row-title">${esc(modeName(item.lowerMode))} + ${esc(modeName(item.upperMode))}</span>${index===total-1?'<span class="vb-pill strong">复测</span>':`<span class="vb-pill">${esc(state.plan.level)}</span>`}</li>`).join('');
-    return `<header class="plan-head"><div><h2 id="plan-dialog-title">排一期课包</h2><p>${esc(state.member.displayName)} · ${esc(state.plan.level)}${flags(state.member).length?` · ${esc(flags(state.member).join('、'))}已考虑`:''}</p></div><button type="button" data-plan-back>返回</button></header>
-      <section class="plan-card lead"><p class="plan-label">接下来排几节</p><div class="plan-chips four" role="group">${PACK_SIZES.map(size=>`<button type="button" data-pack-size="${size}" aria-pressed="${size===total}">${size} 节</button>`).join('')}</div><p class="plan-muted">按顺序排好，上完一节就接着下一节；最后一节做复测</p></section>
+    return `<header class="plan-head"><div><h2 id="plan-dialog-title">排一期课包</h2><p>${esc(state.member.displayName)} · ${esc(state.plan.level)}</p></div><button type="button" data-plan-back>返回</button></header>
+      <section class="plan-card lead"><p class="plan-label">接下来排几节</p><div class="plan-chips four" role="group">${PACK_SIZES.map(size=>`<button type="button" data-pack-size="${size}" aria-pressed="${size===total}">${size} 节</button>`).join('')}</div><p class="plan-muted">按顺序排好，上完一节就接着下一节；最后一节做复测</p>${reminderMarkup()}</section>
       <section class="plan-card"><div class="plan-card-head"><h3>练什么、练多少</h3><span>每节 1 下肢 + 1 上肢</span></div>
         <div class="plan-chips" role="group" aria-label="比例方案">${presets}</div><p class="plan-muted">${esc(k.preset==='member'?k.memberNote:k.preset==='custom'?'自定义比例':({even:'下肢、上肢各个模式平均分配',glute:'髋主导多，臀伸和单腿拉更多',posture:'上肢拉多、推少，帮助打开肩膀'})[k.preset])}</p>
         <div class="plan-mix">${ring(counts,total)}<ul class="plan-groups">${groups}</ul></div>
