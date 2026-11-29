@@ -427,6 +427,27 @@ export function deriveMemberTrainingContext(member, sessions, options = {}) {
     }
   });
   const recentPrimaryMuscles = [...muscleMap.values()].sort((a, b) => a.sessionsAgo - b.sessionsAgo || a.muscle.localeCompare(b.muscle));
+  // The latest recorded sets, reps and load for each action across every completed session read,
+  // so class mode can show what the member did last time.
+  const actionHistory = [];
+  const historySeen = new Set();
+  for (const session of completed) {
+    for (const item of asArray(session.items)) {
+      if (item.completed !== true) continue;
+      if (item.sets == null && item.reps == null && item.loadKg == null) continue;
+      const snapshot = effectiveActionSnapshot(item);
+      const actionId = snapshot?.actionId;
+      if (typeof actionId !== 'string' || !actionId || historySeen.has(actionId)) continue;
+      historySeen.add(actionId);
+      actionHistory.push({
+        actionId,
+        sessionDate: session.sessionDate || null,
+        sets: item.sets ?? null,
+        reps: item.reps ?? null,
+        loadKg: item.loadKg ?? null,
+      });
+    }
+  }
   return {
     schemaVersion: CONTRACT_VERSION,
     memberId: member?.id || null,
@@ -437,6 +458,7 @@ export function deriveMemberTrainingContext(member, sessions, options = {}) {
     recentPatterns,
     recentActions,
     recentPrimaryMuscles,
+    actionHistory,
     generatedAt: options.generatedAt || new Date().toISOString(),
   };
 }

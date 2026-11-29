@@ -375,7 +375,9 @@
     void loadSession(sessionId,version);
   }
 
-  window.V14MemberSessionUI={open,lastPractice,practiceMarkup};
+  // Shared with class mode so both record a class the same way.
+  const helpers={replacementCandidates,actionSnapshot,doseUnit,bucketFor,plannedName,performedName,actualSummary};
+  window.V14MemberSessionUI={open,lastPractice,practiceMarkup,helpers};
   window.V14CoachModules=window.V14CoachModules||{};
   window.V14CoachModules.MemberSessionUI=window.V14MemberSessionUI;
 })();

@@ -99,7 +99,33 @@ async function main() {
   console.log('member_context_test: PASS');
 }
 
-main().catch(error => {
+async function actionHistoryKeepsTheLatestRecordedDosePerAction() {
+  const domain = await domainPromise;
+  const withDose = (value, dose) => ({ ...value, ...dose });
+  const sessions = [
+    session('h-newest', '2026-10-05', 'COMPLETED', [
+      withDose(item({ id: 'h1', phase: 'PRIMARY', actionId: 'squat', pattern: 'SQUAT' }), { sets: 3, reps: '10/10/8', loadKg: 20 }),
+      item({ id: 'h2', phase: 'PRIMARY', actionId: 'row', pattern: 'ROW' }),
+    ]),
+    session('h-older', '2026-10-01', 'COMPLETED', [
+      withDose(item({ id: 'h3', phase: 'PRIMARY', actionId: 'squat', pattern: 'SQUAT' }), { sets: 3, reps: '10', loadKg: 16 }),
+      withDose(item({ id: 'h4', phase: 'PRIMARY', actionId: 'row', pattern: 'ROW' }), { sets: 3, reps: '12', loadKg: 25 }),
+      withDose(item({ id: 'h5', phase: 'PRIMARY', actionId: 'skipped', pattern: 'X', completed: false }), { sets: 2, reps: '8', loadKg: 40 }),
+    ]),
+    ...Array.from({ length: 3 }, (_, index) => session(`h-old-${index}`, `2026-09-1${index}`, 'COMPLETED', [
+      withDose(item({ id: `h-old-${index}-1`, phase: 'PRIMARY', actionId: 'deadlift', pattern: 'HINGE' }), { sets: 4, reps: '5', loadKg: 60 - index }),
+    ])),
+  ];
+  const context = domain.deriveMemberTrainingContext(member, sessions);
+  assert.equal(context.recentSessions.length, 3, 'the trend window stays at three sessions');
+  assert.deepEqual(context.actionHistory, [
+    { actionId: 'squat', sessionDate: '2026-10-05', sets: 3, reps: '10/10/8', loadKg: 20 },
+    { actionId: 'row', sessionDate: '2026-10-01', sets: 3, reps: '12', loadKg: 25 },
+    { actionId: 'deadlift', sessionDate: '2026-09-12', sets: 4, reps: '5', loadKg: 58 },
+  ], 'history reaches past the trend window and skips items without a recorded dose or not completed');
+}
+
+main().then(actionHistoryKeepsTheLatestRecordedDosePerAction).catch(error => {
   console.error(error);
   process.exitCode = 1;
 });

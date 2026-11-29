@@ -1,0 +1,140 @@
+const { test, expect } = require('@playwright/test');
+
+const API = 'https://ynsodlyanpmixbbxblqh.supabase.co/functions/v1/member-api';
+const MEMBER_ID = 'c1000000-0000-4000-8000-000000000001';
+const SESSION_ID = 'c2000000-0000-4000-8000-000000000001';
+const PREP_ID = 'c3000000-0000-4000-8000-000000000001';
+const MAIN_ID = 'c3000000-0000-4000-8000-000000000002';
+const CORE_ID = 'c3000000-0000-4000-8000-000000000003';
+
+function localDate() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function snapshot(actionId, name, pattern, equipment) {
+  return { schemaVersion: 1, actionId, name, pattern, level: 'T2', primaryMuscles: [], secondaryMuscles: [], equipment, stationId: null };
+}
+
+function prescription(rawText, sets, reps) {
+  return { schemaVersion: 1, sets, reps, rir: null, restSeconds: null, tempo: null, loadPrescription: null, rawText };
+}
+
+function plannedItem(id, phase, slotKey, sortOrder, action, dose) {
+  return {
+    schemaVersion: 1, id, sessionId: SESSION_ID, phase, slotKey, sortOrder,
+    plannedActionId: action.actionId, plannedActionSnapshot: action,
+    performedActionId: null, performedActionSnapshot: null,
+    plannedPrescriptionSnapshot: dose, performedPrescription: null,
+    sets: null, reps: null, loadKg: null, rir: null, rpe: null, completed: false, note: null,
+  };
+}
+
+async function mockApi(page) {
+  const state = { completions: [] };
+  const session = {
+    id: SESSION_ID, memberId: MEMBER_ID, sessionDate: localDate(), status: 'PLANNED', revision: 3,
+    templateKey: 'f111', sessionTitle: '上课模式测试课', schemaVersion: 1,
+    createdAt: '2026-11-29T01:00:00.000Z', updatedAt: '2026-11-29T01:00:00.000Z', completedAt: null,
+  };
+  // Saved order puts the warm-up last; class mode must still start with it.
+  const items = [
+    plannedItem(MAIN_ID, 'PRIMARY', 'B', 0, snapshot('wotu_xiong_tui', '哑铃卧推', '水平推', '哑铃 + 哑铃架 + 平凳'), prescription('2组 × 10次', 2, 10)),
+    plannedItem(CORE_ID, 'CORE', 'CORE', 1, snapshot('core-hold', '平板支撑', '核心模式', '自重 / 垫子'), prescription('2组 × 30秒', 2, null)),
+    plannedItem(PREP_ID, 'PREP', 'PREP:MOB-U', 2, snapshot('prep-band', '弹力带水平拉开', '热身', '弹力带'), prescription('1组 × 8次', 1, 8)),
+  ];
+  await page.route(`${API}**`, async route => {
+    const request = route.request();
+    const action = new URL(request.url()).searchParams.get('action');
+    const respond = data => route.fulfill({ contentType: 'application/json', body: JSON.stringify(data) });
+    if (action === 'get-member') {
+      return respond({ member: { id: MEMBER_ID, displayName: '上课测试会员', status: 'ACTIVE', trainingLevel: 'L2', archivedAt: null, trainingProfile: { movementConstraints: ['肩前侧不适'], preferredEquipment: [] } } });
+    }
+    if (action === 'get-member-training-context') {
+      return respond({ context: { schemaVersion: 1, memberId: MEMBER_ID, displayName: '上课测试会员', trainingLevel: 'L2', lastCompletedSession: null, recentSessions: [], recentPatterns: [], recentActions: [], recentPrimaryMuscles: [],
+        actionHistory: [{ actionId: 'wotu_xiong_tui', sessionDate: '2026-11-20', sets: 3, reps: '10', loadKg: 16 }] } });
+    }
+    if (action === 'list-sessions') return respond({ sessions: state.completions.length ? [] : [session] });
+    if (action === 'get-session') return respond({ session, items });
+    if (action === 'complete-session') {
+      state.completions.push(request.postDataJSON());
+      return respond({ sessionId: SESSION_ID, revision: 4, status: 'COMPLETED' });
+    }
+    return respond({ error: 'not_found' });
+  });
+  return state;
+}
+
+test.beforeEach(async ({ page }) => {
+  page.errors = [];
+  page.on('pageerror', error => page.errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem('7fit_case_admin_session', JSON.stringify({ token: 'class-mode-test-token', expiresAt: '2099-01-01T00:00:00.000Z' })));
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
+test.afterEach(async ({ page }) => {
+  expect(page.errors).toEqual([]);
+});
+
+test('class mode records sets action by action, keeps a draft, and completes the class', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.goto(`/#/coach/members/${MEMBER_ID}`);
+  await expect(page.getByRole('button', { name: '列表记录' })).toBeVisible();
+  await page.getByRole('button', { name: '开始上课' }).click();
+
+  const mode = page.locator('[data-class-mode]');
+  await expect(mode.locator('h3')).toHaveText('上课模式测试课');
+  await expect(mode.locator('.class-mode-action')).toHaveText('弹力带水平拉开');
+  await mode.getByRole('button', { name: '完成这个热身' }).click();
+  await expect(mode.locator('[data-class-prep-done]')).toHaveAttribute('aria-pressed', 'true');
+
+  await mode.getByRole('button', { name: '下一个' }).click();
+  await expect(mode.locator('.class-mode-action')).toHaveText('哑铃卧推');
+  await expect(mode.locator('.class-mode-last')).toContainText('3 组 × 10 次 × 16 kg');
+  await expect(mode.locator('.class-mode-limits')).toContainText('肩前侧不适');
+  await expect(mode.locator('[data-class-input="load"]')).toHaveCount(2);
+  await expect(mode.locator('[data-class-input="load"]').first()).toHaveValue('16');
+  await mode.getByRole('button', { name: '重量增加' }).first().click();
+  await expect(mode.locator('[data-class-input="load"]').first()).toHaveValue('18');
+  await mode.getByRole('button', { name: '第 1 组完成' }).click();
+  await expect(mode.locator('[data-class-rest]')).toBeVisible();
+  await expect(mode.locator('[data-class-rest-time]')).toHaveText(/^(1:00|0:5\d)$/);
+  await mode.getByRole('button', { name: '跳过' }).click();
+  await expect(mode.locator('[data-class-rest]')).toBeHidden();
+
+  // Leaving and coming back restores the draft at the same action.
+  await mode.getByRole('button', { name: '退出' }).click();
+  await expect(mode).not.toBeVisible();
+  await page.getByRole('button', { name: '开始上课' }).click();
+  await expect(mode.locator('.class-mode-action')).toHaveText('哑铃卧推');
+  await expect(mode.locator('.class-mode-set').filter({ has: page.locator('[data-class-done="0"]') })).toHaveClass(/done/);
+  await expect(mode.locator('[data-class-input="load"]').first()).toHaveValue('18');
+
+  await mode.getByRole('button', { name: '下一个' }).click();
+  await expect(mode.locator('.class-mode-action')).toHaveText('平板支撑');
+  await expect(mode.locator('[data-class-input="load"]')).toHaveCount(0);
+  await mode.getByRole('button', { name: '完成本节课' }).click();
+
+  await expect(mode.locator('.class-mode-action')).toHaveText('本节小结');
+  await expect(mode.locator('.class-mode-summary')).toContainText('1 组 × 10 次 × 18 kg');
+  await mode.getByRole('button', { name: '确认完成本节课' }).click();
+  await expect(mode).not.toBeVisible();
+
+  expect(state.completions).toHaveLength(1);
+  const body = state.completions[0];
+  expect(body.sessionId).toBe(SESSION_ID);
+  expect(body.expectedRevision).toBe(3);
+  expect(body.items).toEqual([
+    { id: PREP_ID, completed: true },
+    { id: MAIN_ID, completed: true, sets: 1, reps: '10', loadKg: 18 },
+    { id: CORE_ID, completed: false },
+  ]);
+  expect(await page.evaluate(id => localStorage.getItem('7fit_class_draft_v1_' + id), SESSION_ID)).toBeNull();
+});
+
+test('weight steps follow the equipment', async ({ page }) => {
+  await page.goto('/#/coach');
+  const steps = await page.evaluate(() => ['杠铃杆 + 杠铃片 + 深蹲架', '哑铃 + 哑铃架', '壶铃', '药球', '高位下拉一体机', '小飞鸟 / 小龙门架', '自重 / 垫子', '弹力带']
+    .map(value => window.V14MemberClassMode.weightStep(value)));
+  expect(steps).toEqual([2.5, 2, 4, 1, 5, 5, 0, 0]);
+});
