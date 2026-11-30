@@ -105,7 +105,7 @@ test('a completed class can be amended, noted and summarised for the member', as
   await expect(detail.locator('[data-record-summary]')).toHaveValue(/丙常来会员，今天练得很好！/);
   await detail.locator('[data-record-copy]').click();
   await expect(detail.locator('[data-record-summary-status]')).toHaveText('已复制，去微信粘贴');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('高脚杯深蹲 3 组 × 12/12/10 次 × 18 kg');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('高脚杯深蹲 3 组 × 18 kg × 12/12/10 次');
   await expect.poll(() => state.amends.length).toBe(3);
   expect(state.amends[2].patch.memberCopyText).toContain('丙常来会员');
 });

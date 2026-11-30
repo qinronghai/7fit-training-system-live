@@ -70,6 +70,7 @@
 .class-mode-sets-wrap.no-load .class-mode-set{grid-template-columns:26px minmax(0,1fr) 52px}
 .class-mode-set-labels{padding:0 0 2px;border-top:0;color:var(--vb-ink-2);font-size:12px;font-weight:var(--vb-weight-bold);text-align:center}
 .class-mode-stepper.empty{box-shadow:inset 0 0 0 2px var(--vb-bead-lilac)}
+.class-mode-stepper.bodyweight input::placeholder{color:var(--vb-ink-2);font-weight:var(--vb-weight-bold)}
 .class-mode-stepper input::placeholder{color:var(--vb-band-violet);font-size:15px;font-weight:var(--vb-weight-bold)}
 
 /* ---- Swap action ---- */

@@ -32,7 +32,7 @@
   const STRENGTH_PHASES=new Set(['PRIMARY','ACCESSORY']);
   function loadStep(item,action){
     const equipment=String(action?.equipment||'').trim();
-    if(CARDIO.test(equipment))return 0;
+    if(CARDIO.test(equipment)||/^双杠支撑保持/.test(action?.name||''))return 0;
     const step=weightStep(equipment);
     if(step)return step;
     if(UNLOADED.test(equipment))return 0;
@@ -112,7 +112,7 @@
 
   function stepper(kind,index,value,label,unit,hint){
     const empty=value===null||value===undefined||value==='';
-    return `<div class="class-mode-stepper${empty?' empty':''}" role="group" aria-label="第 ${index+1} 组${label}">
+    return `<div class="class-mode-stepper${empty&&!hint?' empty':''}${empty&&hint?' bodyweight':''}" role="group" aria-label="第 ${index+1} 组${label}">
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="-1" aria-label="${label}减少">−</button>
       <input type="number" inputmode="decimal" min="0" step="any" value="${empty?'':esc(value)}" placeholder="${hint??(index===0?'填':'')}" data-class-input="${kind}" data-class-set="${index}" aria-label="第 ${index+1} 组${label}"><span>${esc(unit)}</span>
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="1" aria-label="${label}增加">+</button>

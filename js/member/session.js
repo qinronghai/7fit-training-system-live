@@ -15,8 +15,8 @@
   function actualSummary(item){
     return [
       item.sets!==null&&item.sets!==undefined?`${item.sets} 组`:null,
-      item.reps!==null&&item.reps!==undefined&&item.reps!==''?(/(?:秒|米|次)(?:\s*\/\s*侧)?$/.test(String(item.reps))?String(item.reps):`${item.reps} 次`):null,
       item.loadKg!==null&&item.loadKg!==undefined?`${item.loadKg} kg`:null,
+      item.reps!==null&&item.reps!==undefined&&item.reps!==''?(/(?:秒|米|次)(?:\s*\/\s*侧)?$/.test(String(item.reps))?String(item.reps):`${item.reps} 次`):null,
       item.rir!==null&&item.rir!==undefined?`RIR ${item.rir}`:null,
       item.rpe!==null&&item.rpe!==undefined?`RPE ${item.rpe}`:null,
     ].filter(Boolean).join(' × ');

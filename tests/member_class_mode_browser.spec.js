@@ -116,7 +116,7 @@ test('class mode records sets action by action, keeps a draft, and completes the
   await expect(mode.locator('.class-mode-action')).toHaveText('平板支撑');
   await mode.getByRole('button', { name: '上一个' }).click();
   await expect(mode.locator('.class-mode-action')).toHaveText('哑铃卧推');
-  await expect(mode.locator('.class-mode-last')).toContainText('3 组 × 10 次 × 16 kg');
+  await expect(mode.locator('.class-mode-last')).toContainText('3 组 × 16 kg × 10 次');
   await expect(mode.locator('.class-mode-limits')).toContainText('肩前侧不适');
   await expect(mode.locator('[data-class-input="load"]')).toHaveCount(2);
   // Weight comes before reps on every set row.
@@ -144,7 +144,7 @@ test('class mode records sets action by action, keeps a draft, and completes the
   await mode.getByRole('button', { name: '完成本节课' }).click();
 
   await expect(mode.locator('.class-mode-action')).toHaveText('本节小结');
-  await expect(mode.locator('.class-mode-summary')).toContainText('1 组 × 10 次 × 18 kg');
+  await expect(mode.locator('.class-mode-summary')).toContainText('1 组 × 18 kg × 10 次');
   await mode.getByRole('button', { name: '确认完成本节课' }).click();
   await expect(mode).not.toBeVisible();
 
@@ -179,7 +179,8 @@ test('strength work on a bench or bodyweight still gets a weight row, cardio mac
       step('PRIMARY', 'x', '弹力带'),
       step('CORE', 'x', '跑步机'),
       step('CORE', 'x', '低位划船一体机'),
+      window.V14MemberClassMode.loadStep({ phase: 'CORE' }, { id: 'x', name: '双杠支撑保持', equipment: '下卷腹 + 双杠一体机' }),
     ];
   });
-  expect(steps).toEqual([2, 2, 0, 0, 0, 0, 5]);
+  expect(steps).toEqual([2, 2, 0, 0, 0, 0, 5, 0]);
 });
