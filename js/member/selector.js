@@ -272,7 +272,7 @@
     const root=ensureDialog();root.querySelector('[data-member-save-search]').value='';root.querySelector('[data-member-save-select]').innerHTML='<option value="">加载会员中…</option>';
     root.querySelector('[data-member-save-submit]').hidden=false;root.querySelector('[data-member-save-new-intent]').hidden=true;
     setStatus('正在加载有效会员…','info');
-    if(!root.open)root.showModal();
+    if(!root.open){root.autofocus=true;root.showModal();}
     loadDirectoryImmediately();
     if(options?.deferIntentLookup===true)return;
     try{

@@ -87,12 +87,12 @@
     const root=ensureDialog();
     state={member,context,onChanged,sessions:[],filter:'ALL',action:null,hasMore:false};
     root.innerHTML='<p class="history-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在读取训练记录…</p>';
-    if(!root.open)root.showModal();
+    if(!root.open){root.autofocus=true;root.showModal();}
     try{
       const sessions=await window.V14MemberAPI.listSessions(member.id,{limit:100});
       if(!state)return;
       state.sessions=sessions;state.hasMore=sessions.length===100;render();
-      root.querySelector('[data-history-close]')?.focus();
+      // The panel itself takes focus on open (autofocus); no ring on 关闭.
     }catch(_){
       if(state)root.innerHTML='<div class="history-loading"><p>训练记录暂时无法读取，请检查网络。</p><button type="button" data-history-close>关闭</button></div>';
     }

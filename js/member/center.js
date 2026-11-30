@@ -218,7 +218,7 @@
       const title=session.sessionTitle||session.templateKey||'训练课程';
       const canCopy=canReceiveTraining&&['PLANNED','COMPLETED'].includes(session.status);
       const canDelete=canReceiveTraining&&session.status==='PLANNED';
-      return `<li data-timeline-session="${esc(session.id)}"><span class="member-timeline-mark ${String(session.status||'').toLowerCase()}" aria-hidden="true"></span><div class="member-timeline-content"><div class="member-timeline-row"><div><span class="member-session-status ${String(session.status||'').toLowerCase()}" data-session-status="${esc(session.status)}">${statusLabel(session.status)}</span><time datetime="${esc(session.sessionDate)}">${dateLabel(session.sessionDate)}</time><h3>${esc(title)}</h3><p>${esc(session.templateKey||'课程')}${session.levelSnapshot?` · ${esc(session.levelSnapshot)}`:''}</p></div><div class="member-timeline-actions"><button type="button" data-open-session-detail data-session-id="${esc(session.id)}" aria-label="查看 ${esc(title)} 课程详情">查看课程</button>${canCopy?`<button type="button" data-copy-session-to-member data-session-id="${esc(session.id)}" aria-label="将 ${esc(title)} 复制给会员">复制给会员</button>`:''}${canDelete?`<button type="button" class="member-session-delete-action" data-delete-planned-session data-session-id="${esc(session.id)}" aria-label="删除 ${esc(title)} 待训练课程">删除</button>`:''}</div></div>${canCopy?'<span class="member-copy-inline-status" data-member-copy-status role="status" aria-live="polite"></span>':''}</div></li>`;
+      return `<li data-timeline-session="${esc(session.id)}"><span class="member-timeline-mark ${String(session.status||'').toLowerCase()}" aria-hidden="true"></span><div class="member-timeline-content"><div class="member-timeline-row"><div><span class="member-session-status ${String(session.status||'').toLowerCase()}" data-session-status="${esc(session.status)}">${statusLabel(session.status)}</span><time datetime="${esc(session.sessionDate)}">${dateLabel(session.sessionDate)}</time><h3>${esc(title)}</h3><p>${esc(session.templateKey||'课程')}${session.levelSnapshot?` · ${esc(session.levelSnapshot)}`:''}</p></div><div class="member-timeline-actions"><button type="button" data-open-session-detail data-session-id="${esc(session.id)}" aria-label="查看 ${esc(title)} 课程详情">查看课程</button>${canCopy?`<button type="button" data-copy-session-to-member data-session-id="${esc(session.id)}" aria-label="将 ${esc(title)} ${session.status==='COMPLETED'?'的原计划复制给会员':'复制给会员'}">${session.status==='COMPLETED'?'复制原计划':'复制给会员'}</button>`:''}${canDelete?`<button type="button" class="member-session-delete-action" data-delete-planned-session data-session-id="${esc(session.id)}" aria-label="删除 ${esc(title)} 待训练课程">删除</button>`:''}</div></div>${canCopy?'<span class="member-copy-inline-status" data-member-copy-status role="status" aria-live="polite"></span>':''}</div></li>`;
     }).join('');
     return `<section class="member-timeline" data-member-timeline aria-labelledby="member-timeline-title" aria-busy="${timelineLoading}"><div class="member-section-heading"><div><h2 id="member-timeline-title">训练记录</h2><p>待训练、已完成与已取消的课程都保留在时间线上。</p></div><button type="button" class="mh-link" data-member-history-open>全部与进步</button></div><p class="member-copy-inline-status" data-member-copy-feedback role="status" aria-live="polite"></p><p class="member-timeline-feedback" data-member-timeline-feedback role="status" aria-live="polite"></p>${items?`<ol>${items}</ol>`:'<p class="member-state-note">还没有课程记录。</p>'}${timelineLoadError?'<p class="member-load-more-error" role="alert">更早的课程记录暂时无法读取，请重试。</p>':''}${timelineHasMore?`<button class="member-load-more" type="button" data-member-load-more ${timelineLoading?'disabled':''}>${timelineLoading?'正在加载…':'加载更早记录'}</button>`:''}</section>`;
   }
@@ -236,6 +236,14 @@
     return `第 ${index+1}/${total} 节｜${name}${pack?`（课包 ${pack}）`:''}`;
   }
 
+  // A class left mid-way keeps a draft in this browser (see class-mode.js); count the actions already recorded.
+  function classDraftDone(sessionId){
+    try{
+      const draft=JSON.parse(localStorage.getItem('7fit_class_draft_v1_'+sessionId)||'null');
+      return Object.values(draft?.entries||{}).filter(entry=>entry?.done===true||entry?.sets?.some?.(set=>set.done)).length;
+    }catch(_){return 0;}
+  }
+
   function todayCard(member,context,sessions){
     if(member.archivedAt||member.status!=='ACTIVE')return null;
     const Q=window.V14MemberQueue,queue=Q.order(sessions);
@@ -250,8 +258,8 @@
         <div class="member-today-actions"><button type="button" class="member-next-session" data-class-mode-open data-session-id="${id}">接着上</button><button type="button" class="member-list-record" data-queue-end="${id}">移到最后</button></div>
         <div class="mh-plan-links three"><button type="button" data-queue-delete="${id}">取消这节</button><button type="button" data-queue-show>换一节</button>${composerLink}</div>`};
     }
-    const isToday=next.sessionDate===Q.today();
-    return {label:`${isToday?'今天的课':'下一节课'}${queue.length>1?` · 共排了 ${queue.length} 节`:''}`,title,body:`<div class="member-today-actions"><button type="button" class="member-next-session" data-class-mode-open data-session-id="${id}">开始上课</button><button type="button" class="member-list-record" data-queue-show>换一节</button></div>
+    const isToday=next.sessionDate===Q.today(),started=classDraftDone(next.id);
+    return {label:`${isToday?'今天的课':'下一节课'}${queue.length>1?` · 共排了 ${queue.length} 节`:''}${started?` · 上到一半，已记 ${started} 个动作`:''}`,title,body:`<div class="member-today-actions"><button type="button" class="member-next-session" data-class-mode-open data-session-id="${id}">${started?'继续上课':'开始上课'}</button><button type="button" class="member-list-record" data-queue-show>换一节</button></div>
       <div class="mh-plan-links three"><button type="button" data-member-plan-open>再排一节</button><button type="button" data-member-pack-open>排一期</button>${composerLink}</div>`};
   }
 
@@ -549,7 +557,7 @@
     window.V14MemberHome.fillForm(form,member);
     form.dataset.memberId=member?.id||'';
     dialog.querySelector('[data-member-form-error]').hidden=true;
-    dialog.showModal();
+    dialog.autofocus=true;dialog.showModal();
     form.elements.displayName.focus();
   }
 
@@ -581,7 +589,7 @@
     if(!dialog)return;
     archiveTarget=member;
     dialog.querySelector('[data-member-archive-copy]').textContent=`归档 ${member.displayName} 后，她的历史训练记录仍会保留。`;
-    dialog.showModal();
+    dialog.autofocus=true;dialog.showModal();
   }
 
   async function archiveMember(root,rerender){

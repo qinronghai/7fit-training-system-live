@@ -95,8 +95,8 @@
     const root=ensureDialog();
     state={planned,current,candidates,onPick,tab:'recommend',query:'',part:'',role:'',confirm:null};
     render();
-    if(!root.open)root.showModal();
-    root.querySelector('[data-picker-close]')?.focus();
+    if(!root.open){root.autofocus=true;root.showModal();}
+    // The panel itself takes focus on open (autofocus); no ring on 取消.
   }
 
   window.V14ActionPicker={open};

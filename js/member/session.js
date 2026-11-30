@@ -177,7 +177,9 @@
 
   function copyButtonMarkup(){
     if(!['PLANNED','COMPLETED'].includes(currentSession?.status)||!window.V14CoachModules?.MemberCenter?.canCopySessionToCurrentMember?.())return '';
-    return `<button type="button" data-session-copy-to-member data-session-id="${esc(currentSession.id)}">复制给会员</button>`;
+    // A finished class already has "复制小结发微信" for what was actually done; this one copies the plan, so say so.
+    const label=currentSession.status==='COMPLETED'?'复制原计划':'复制给会员';
+    return `<button type="button" data-session-copy-to-member data-session-id="${esc(currentSession.id)}">${label}</button>`;
   }
 
   function copyStatusMarkup(){
@@ -385,7 +387,7 @@
     currentSessionId=sessionId;currentSession=null;currentItems=[];returnFocus=trigger||document.activeElement;returnFocusSessionId=sessionId;onSessionChanged=sessionChanged||null;
     root.querySelector('[data-session-detail-subtitle]').textContent='正在读取课程记录…';
     root.querySelector('[data-session-detail-content]').innerHTML='<p class="member-state-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在读取课程记录…</p>';
-    if(!root.open)root.showModal();
+    if(!root.open){root.autofocus=true;root.showModal();}
     void loadSession(sessionId,version);
   }
 

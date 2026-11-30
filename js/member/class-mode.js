@@ -110,11 +110,18 @@
     }).join('');
   }
 
+  // The "填" hint goes on the first set that is not ticked yet (set 1 at the start, later ones after a swap).
+  function firstOpenSet(){
+    const sets=state?.entries?.[state.items[state.index]?.id]?.sets||[];
+    const open=sets.findIndex(set=>!set.done);
+    return open<0?0:open;
+  }
+
   function stepper(kind,index,value,label,unit,hint){
     const empty=value===null||value===undefined||value==='';
     return `<div class="class-mode-stepper${empty&&!hint?' empty':''}${empty&&hint?' bodyweight':''}" role="group" aria-label="第 ${index+1} 组${label}">
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="-1" aria-label="${label}减少">−</button>
-      <input type="number" inputmode="decimal" min="0" step="any" value="${empty?'':esc(value)}" placeholder="${hint??(index===0?'填':'')}" data-class-input="${kind}" data-class-set="${index}" aria-label="第 ${index+1} 组${label}"><span>${esc(unit)}</span>
+      <input type="number" inputmode="decimal" min="0" step="any" value="${empty?'':esc(value)}" placeholder="${hint??(index===firstOpenSet()?'填':'')}" data-class-input="${kind}" data-class-set="${index}" aria-label="第 ${index+1} 组${label}"><span>${esc(unit)}</span>
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="1" aria-label="${label}增加">+</button>
     </div>`;
   }
@@ -232,9 +239,15 @@
       candidates:H().replacementCandidates(item),
       onPick:id=>{
         if(!state)return;
+        const before=itemAction(item,entry);
         entry.replacementId=id===item.plannedActionId?undefined:id;
-        const last=historyFor(itemAction(item,entry).id);
-        entry.sets.forEach(set=>{if(!set.done)set.load=last&&Number(last.loadKg)>0?Number(last.loadKg):null;});
+        const after=itemAction(item,entry),last=historyFor(after.id);
+        // No history for the new action: keep the load of the latest ticked set when both are loaded
+        // (or both bodyweight), so the coach does not refill every set; otherwise leave it empty.
+        const doneLoad=[...entry.sets].reverse().find(set=>set.done&&Number(set.load)>0)?.load??null;
+        const carry=bodyweightLoad(before)===bodyweightLoad(after)?doneLoad:null;
+        const load=last&&Number(last.loadKg)>0?Number(last.loadKg):carry;
+        entry.sets.forEach(set=>{if(!set.done)set.load=load;});
         saveDraft();render();
       },
     });
@@ -347,7 +360,7 @@
     const root=ensureDialog(),version=++openVersion;
     onChanged=changed||null;busy=false;state=null;
     root.querySelector('[data-class-body]').innerHTML='<p class="class-mode-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在打开这节课…</p>';
-    if(!root.open)root.showModal();
+    if(!root.open){root.autofocus=true;root.showModal();}
     try{
       const data=await window.V14MemberAPI.getSession(sessionId);
       // A queued class from a package keeps a placeholder date; it takes the day it is actually taught.

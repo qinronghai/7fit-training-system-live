@@ -65,3 +65,18 @@
 .training-level-guide dl>div{border-color:var(--vb-hairline)!important}
 .member-detail-page>.vb-loading{color:var(--vb-on-band)!important}
 .member-detail-page>.vb-loading .vb-spinner{border-color:rgba(255,255,255,.35);border-top-color:#fff}
+
+/* Full-screen panels on a home-screen iPhone: the status bar is translucent, so content scrolled
+   up would sit under the clock and Dynamic Island. Keep a band-coloured strip over that area. */
+.class-mode[open]::after,.picker-dialog[open]::after,.body-dialog[open]::after,.plan-dialog[open]::after,.history-dialog[open]::after,.member-session-dialog[open]::after{content:'';position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--vb-band);z-index:20;pointer-events:none}
+
+/* The record panel's sticky action bar sat above the scroll area's bottom padding, so scrolled
+   content showed through underneath it (worst on iPhone with the home-indicator inset). Pin it flush. */
+.member-session-actions{bottom:-24px;margin-bottom:-24px}
+@media (max-width:620px){.member-session-actions{bottom:-14px;margin-bottom:-14px}}
+
+/* iPhone zooms the whole page when a field under 16px gets focus (seen on 补记: the panel scaled
+   up and its right edge was cut off). Keep every typed field at 16px or more on phones. */
+@media (max-width:820px){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select{font-size:max(16px,1em)!important}
+}
