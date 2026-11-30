@@ -22,7 +22,11 @@
     const query=state.query.trim();
     if(state.tab==='recent')return recent().map(id=>catalog()[id]).filter(action=>T().matches(action,{query}));
     if(state.tab==='all')return Object.values(catalog()).filter(action=>action.id!==state.planned.id&&T().matches(action,{part:state.part,role:state.role,query})).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
-    return recommended().filter(action=>T().matches(action,{query}));
+    const picks=recommended().filter(action=>T().matches(action,{query}));
+    if(!query)return picks;
+    // Typing a name searches every action: recommended matches first, then the rest.
+    const seen=new Set(picks.map(action=>action.id));
+    return picks.concat(Object.values(catalog()).filter(action=>action.id!==state.planned.id&&!seen.has(action.id)&&T().matches(action,{query})).sort((a,b)=>a.name.localeCompare(b.name,'zh-CN')));
   }
 
   function row(action){

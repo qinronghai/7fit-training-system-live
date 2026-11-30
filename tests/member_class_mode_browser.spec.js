@@ -119,6 +119,8 @@ test('class mode records sets action by action, keeps a draft, and completes the
   await expect(mode.locator('.class-mode-last')).toContainText('3 组 × 10 次 × 16 kg');
   await expect(mode.locator('.class-mode-limits')).toContainText('肩前侧不适');
   await expect(mode.locator('[data-class-input="load"]')).toHaveCount(2);
+  // Weight comes before reps on every set row.
+  expect(await mode.locator('.class-mode-set:not(.class-mode-set-labels)').first().evaluate(row => [...row.querySelectorAll('[data-class-input]')].map(input => input.dataset.classInput))).toEqual(['load', 'reps']);
   await expect(mode.locator('[data-class-input="load"]').first()).toHaveValue('16');
   await mode.getByRole('button', { name: '重量增加' }).first().click();
   await expect(mode.locator('[data-class-input="load"]').first()).toHaveValue('18');
@@ -163,4 +165,21 @@ test('weight steps follow the equipment', async ({ page }) => {
   const steps = await page.evaluate(() => ['杠铃杆 + 杠铃片 + 深蹲架', '哑铃 + 哑铃架', '壶铃', '药球', '高位下拉一体机', '小飞鸟 / 小龙门架', '自重 / 垫子', '弹力带']
     .map(value => window.V14MemberClassMode.weightStep(value)));
   expect(steps).toEqual([2.5, 2, 4, 1, 5, 5, 0, 0]);
+});
+
+test('strength work on a bench or bodyweight still gets a weight row, cardio machines and bands do not', async ({ page }) => {
+  await page.goto('/#/coach');
+  const steps = await page.evaluate(() => {
+    const step = (phase, id, equipment) => window.V14MemberClassMode.loadStep({ phase }, { id, equipment });
+    return [
+      step('PRIMARY', 'baojiayali_fentundun', '平凳'),
+      step('ACCESSORY', 'x', '自重 / 垫子'),
+      step('CORE', 'x', '自重 / 垫子'),
+      step('SUPPORT', 'x', '自重 / 垫子'),
+      step('PRIMARY', 'x', '弹力带'),
+      step('CORE', 'x', '跑步机'),
+      step('CORE', 'x', '低位划船一体机'),
+    ];
+  });
+  expect(steps).toEqual([2, 2, 0, 0, 0, 0, 5]);
 });
