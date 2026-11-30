@@ -12,7 +12,8 @@
     {key:'pull',pair:'push',label:'上肢拉',side:'upper',modes:['horizontal_pull','vertical_pull'],color:'var(--vb-bucket-upper)'},
     {key:'push',pair:'pull',label:'上肢推',side:'upper',modes:['horizontal_push','vertical_push'],color:'var(--vb-bucket-support)'},
   ];
-  const PACK_SIZES=[8,10,12,15];
+  const PACK_SIZES=[4,8,10,12,15];
+  const PACK_MIN=1,PACK_MAX=30;
   // Fat loss favours the big two-leg lifts: within each side, two-leg patterns come round more often than single-leg ones.
   const FATLOSS_MODES={knee:['squat','squat','single_leg_squat'],hip:['hinge','hip_extension','hinge','hip_extension','single_leg_hinge']};
   const modesFor=(group,emphasis)=>emphasis==='fatloss'&&FATLOSS_MODES[group.key]||group.modes;
@@ -135,6 +136,24 @@
     return list.length?`<p class="plan-reminder"><b>注意</b><span>${list.map(esc).join('、')}</span><small>系统不会自动避开，请自己斟酌</small></p>`:'';
   }
 
+  // When the new class is taught: today, next in line, last in line, or on a chosen day.
+  const WHEN=[['today','今天上'],['next','下一节就上'],['last','排在最后'],['date','选日期']];
+  function whenMarkup(){
+    const options=WHEN.filter(([id])=>state.queue.length||id==='today'||id==='date');
+    const position=state.when==='next'?`排在队列最前，现在的第 1 节往后挪`:state.when==='last'?`排在第 ${state.queue.length+1} 节`:state.when==='date'?'到那天会排在当天最前':'今天就上';
+    return `<section class="plan-card"><p class="plan-label">什么时候上</p><div class="plan-chips" role="group" aria-label="什么时候上">${options.map(([id,label])=>`<button type="button" data-plan-when="${id}" aria-pressed="${state.when===id}">${label}</button>`).join('')}</div>
+      ${state.when==='date'?`<label class="plan-date">日期<input type="date" data-plan-date value="${esc(state.date)}" min="${esc(today())}"></label>`:''}
+      <p class="plan-muted">${position}</p></section>`;
+  }
+  function saveLabel(){return ({today:'存为今天的课',next:'存为下一节',last:'排到最后',date:'按日期保存'})[state.when];}
+  function whenDate(){
+    const Q=window.V14MemberQueue;
+    if(state.when==='next')return Q.firstSlot(state.queue);
+    if(state.when==='last')return Q.lastSlot(state.queue);
+    if(state.when==='date')return state.date;
+    return today();
+  }
+
   function renderToday(){
     const p=state.plan;
     let preview='';
@@ -146,15 +165,16 @@
     const levels=['L1','L2','L3','L4'].map(level=>`<button type="button" data-plan-level="${level}" aria-pressed="${level===p.level}">${level}</button>`).join('');
     const cores=Object.keys(cfg().coreDemands||{}).map(key=>`<button type="button" data-plan-core="${key}" aria-pressed="${key===p.coreDemand}">${esc(coreName(key))}</button>`).join('');
     const href=`#/coach/f111?memberId=${encodeURIComponent(state.member.id)}&amp;level=${p.level}&amp;lower=${p.lowerMode}&amp;upper=${p.upperMode}&amp;core=${p.coreDemand}`;
-    return `<header class="plan-head"><div><h2 id="plan-dialog-title">排今天的课</h2><p>${esc(state.member.displayName)} · ${p.level}</p></div><button type="button" data-plan-close>取消</button></header>
+    return `<header class="plan-head"><div><h2 id="plan-dialog-title">${state.queue.length?'再排一节':'排今天的课'}</h2><p>${esc(state.member.displayName)} · ${p.level}</p></div><button type="button" data-plan-close>取消</button></header>
       <section class="plan-card lead"><p class="vb-label">${state.isRecommended?'按轮换推荐':'已调整'}</p><h3>${esc(modeName(p.lowerMode))} + ${esc(modeName(p.upperMode))}</h3><p class="plan-muted">核心：${esc(coreName(p.coreDemand))} · 约 60 分钟</p>
         <ul class="plan-reasons">${state.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>${reminderMarkup()}</section>
       <section class="plan-card"><p class="plan-label">下肢</p>${chipRow('lower',LOWER,p.lowerMode)}<p class="plan-label">上肢</p>${chipRow('upper',UPPER,p.upperMode)}
         <details class="plan-fold"><summary>等级 ${p.level} · 核心 ${esc(coreName(p.coreDemand))}<em>调整</em></summary><p class="plan-label">等级</p><div class="plan-chips" role="group">${levels}</div><p class="plan-label">核心</p><div class="plan-chips" role="group">${cores}</div></details>
         <button type="button" class="plan-link" data-plan-pack-open>一次排一期（8–15 节）<span aria-hidden="true">›</span></button></section>
       <section class="plan-card">${preview}</section>
+      ${whenMarkup()}
       <p class="plan-error" data-plan-error role="alert" hidden></p>
-      <footer class="plan-foot"><a href="${href}" data-plan-to-composer>去编课页细调</a><button type="button" class="primary" data-plan-save${state.previewOk?'':' disabled'}>${state.busy?'正在保存…':'存为今天的课'}</button></footer>`;
+      <footer class="plan-foot"><a href="${href}" data-plan-to-composer>去编课页细调</a><button type="button" class="primary" data-plan-save${state.previewOk?'':' disabled'}>${state.busy?'正在保存…':saveLabel()}</button></footer>`;
   }
 
   function ring(counts,total){
@@ -181,7 +201,8 @@
     const groupOf=mode=>GROUPS.find(g=>g.modes.includes(mode));
     const rows=plan.map((item,index)=>`<li><span class="plan-no">${index+1}</span><span class="plan-dot" style="background:${groupOf(item.lowerMode).color}" aria-hidden="true"></span><span class="plan-dot" style="background:${groupOf(item.upperMode).color}" aria-hidden="true"></span><span class="plan-row-title">${esc(modeName(item.lowerMode))} + ${esc(modeName(item.upperMode))}</span>${index===total-1?'<span class="vb-pill strong">复测</span>':`<span class="vb-pill">${esc(state.plan.level)}</span>`}</li>`).join('');
     return `<header class="plan-head"><div><h2 id="plan-dialog-title">排一期课包</h2><p>${esc(state.member.displayName)} · ${esc(state.plan.level)}</p></div><button type="button" data-plan-back>返回</button></header>
-      <section class="plan-card lead"><p class="plan-label">接下来排几节</p><div class="plan-chips four" role="group">${PACK_SIZES.map(size=>`<button type="button" data-pack-size="${size}" aria-pressed="${size===total}">${size} 节</button>`).join('')}</div><p class="plan-muted">按顺序排好，上完一节就接着下一节；最后一节做复测</p>${reminderMarkup()}</section>
+      <section class="plan-card lead"><p class="plan-label">接下来排几节</p><div class="plan-size"><button type="button" data-pack-size-step="-1" aria-label="少一节"${total<=PACK_MIN?' disabled':''}>−</button><label><input type="number" inputmode="numeric" min="${PACK_MIN}" max="${PACK_MAX}" value="${total}" data-pack-size-input aria-label="节数"><span>节</span></label><button type="button" data-pack-size-step="1" aria-label="多一节"${total>=PACK_MAX?' disabled':''}>+</button></div>
+        <div class="plan-chips" role="group" aria-label="常用节数">${PACK_SIZES.map(size=>`<button type="button" data-pack-size="${size}" aria-pressed="${size===total}">${size} 节</button>`).join('')}</div>${state.queue.length?`<p class="plan-muted">接在已排的 ${state.queue.length} 节后面</p>`:''}<p class="plan-muted">按顺序排好，上完一节就接着下一节；最后一节做复测</p>${reminderMarkup()}</section>
       <section class="plan-card"><div class="plan-card-head"><h3>练什么、练多少</h3><span>每节 1 下肢 + 1 上肢</span></div>
         <div class="plan-chips" role="group" aria-label="比例方案">${presets}</div><p class="plan-muted">${esc(k.preset==='member'?k.memberNote:k.preset==='custom'?'自定义比例':({even:'下肢、上肢各个模式平均分配',fatloss:'大肌群双腿动作多、单腿少，消耗更大；课后有氧建议 30 分钟以上',glute:'髋主导多，臀伸和单腿拉更多',posture:'上肢拉多、推少，帮助打开肩膀'})[k.preset])}</p>
         <div class="plan-mix">${ring(counts,total)}<ul class="plan-groups">${groups}</ul></div>
@@ -205,20 +226,20 @@
     if(state.busy)return;
     state.busy=true;render();
     try{
-      await saveSession({member:state.member,plan:state.plan,sessionDate:today()});
+      await saveSession({member:state.member,plan:state.plan,sessionDate:whenDate()});
       const done=state.onSaved;dialog.close();await done?.();
     }catch(error){state.busy=false;render();showError(error?.status===401?'此设备还没有会员访问权限。':'保存失败，请检查网络后重试。');}
   }
 
   async function savePack(){
     if(state.busy)return;
-    const total=state.pack.total,plan=packSequence(state.member,state.pack.counts,total,state.pack.emphasis),start=today();
+    const total=state.pack.total,plan=packSequence(state.member,state.pack.counts,total,state.pack.emphasis),dates=window.V14MemberQueue.appendDates(state.queue,total);
     try{
       for(let index=0;index<total;index+=1){
         state.busy=`正在保存 ${index+1}/${total}…`;render();
         const item=plan[index];
         const title=`第 ${index+1}/${total} 节${index===total-1?'（复测）':''}｜${modeName(item.lowerMode)} + ${modeName(item.upperMode)}`;
-        await saveSession({member:state.member,plan:{...state.plan,lowerMode:item.lowerMode,upperMode:item.upperMode,coreDemand:window.V14Composer.defaultCoreDemand(state.plan.level,item.lowerMode,item.upperMode)},sessionDate:shiftDate(start,index),title});
+        await saveSession({member:state.member,plan:{...state.plan,lowerMode:item.lowerMode,upperMode:item.upperMode,coreDemand:window.V14Composer.defaultCoreDemand(state.plan.level,item.lowerMode,item.upperMode)},sessionDate:dates[index],title});
       }
       const done=state.onSaved;dialog.close();await done?.();
     }catch(error){state.busy=false;render();showError('保存到一半失败了，已存的不会重复；请检查网络后再点一次。');}
@@ -236,11 +257,13 @@
     if(target.matches('[data-plan-upper]'))return replan({upperMode:target.dataset.planUpper,coreDemand:window.V14Composer.defaultCoreDemand(p.level,p.lowerMode,target.dataset.planUpper)});
     if(target.matches('[data-plan-level]'))return replan({level:target.dataset.planLevel});
     if(target.matches('[data-plan-core]'))return replan({coreDemand:target.dataset.planCore});
+    if(target.matches('[data-plan-when]')){state.when=target.dataset.planWhen;if(state.when==='date'&&!state.date)state.date=today();render();return;}
     if(target.matches('[data-plan-save]'))return void saveToday();
     if(target.matches('[data-plan-pack-open]')){state.view='pack';render();dialog.scrollTop=0;return;}
     if(target.matches('[data-plan-back]')){if(!state.busy){state.view='today';render();}return;}
     const k=state.pack;
-    if(target.matches('[data-pack-size]')){k.total=Number(target.dataset.packSize);k.counts=scale(k.counts,k.total);render();return;}
+    if(target.matches('[data-pack-size]'))return setPackSize(Number(target.dataset.packSize));
+    if(target.matches('[data-pack-size-step]'))return setPackSize(k.total+Number(target.dataset.packSizeStep));
     if(target.matches('[data-pack-preset]')){
       const id=target.dataset.packPreset;
       const base={member:k.memberCounts,even:{knee:5,hip:5,pull:5,push:5},fatloss:{knee:5,hip:5,pull:5,push:5},glute:{knee:3,hip:7,pull:5,push:5},posture:{knee:5,hip:5,pull:7,push:3}}[id];
@@ -254,6 +277,18 @@
     if(target.matches('[data-pack-save]'))void savePack();
   }
 
+  function setPackSize(value){
+    const k=state.pack,total=Math.min(PACK_MAX,Math.max(PACK_MIN,Math.round(Number(value))||k.total));
+    // Keep the chosen split as a share of the new size.
+    k.counts=scale(k.counts,total);k.total=total;render();
+  }
+
+  function onChange(event){
+    if(!state)return;
+    if(event.target.matches('[data-pack-size-input]'))setPackSize(event.target.value);
+    if(event.target.matches('[data-plan-date]')){state.date=event.target.value||today();render();}
+  }
+
   function ensureDialog(){
     if(dialog)return dialog;
     dialog=document.createElement('dialog');
@@ -263,13 +298,15 @@
     dialog.innerHTML='<div class="plan-sheet" data-plan-body></div>';
     document.body.appendChild(dialog);
     dialog.addEventListener('click',onClick);
+    dialog.addEventListener('change',onChange);
     dialog.addEventListener('close',()=>{state=null;});
     return dialog;
   }
 
   function open({member,sessions=[],view='today',onSaved}={}){
+    const queue=window.V14MemberQueue.order(sessions);
     const root=ensureDialog(),suggestion=recommend(member,sessions),defaults=packDefaults(member);
-    state={member,onSaved,view,busy:false,isRecommended:true,reasons:suggestion.reasons,
+    state={member,onSaved,view,busy:false,isRecommended:true,reasons:suggestion.reasons,queue,when:queue.length?'last':'today',date:'',
       plan:{level:suggestion.level,lowerMode:suggestion.lowerMode,upperMode:suggestion.upperMode,coreDemand:suggestion.coreDemand},
       pack:{total:10,counts:scale(defaults.counts,10),memberCounts:defaults.counts,memberNote:defaults.note,memberEmphasis:defaults.emphasis,emphasis:defaults.emphasis,preset:'member'}};
     render();

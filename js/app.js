@@ -42,7 +42,21 @@
   function isF111ComposerRoute(route){
     return route?.area==='coach'&&(route.page==='compose'||(route.page==='template'&&route.templateId==='f111'));
   }
+  // Full-screen panels belong to the page they were opened on.
+  const PAGE_PANELS='.class-mode[open],.plan-dialog[open],.body-dialog[open],.history-dialog[open],.picker-dialog[open],.member-session-dialog[open],.member-form-dialog[open],.member-archive-dialog[open],dialog[data-member-save-dialog][open]';
+  // Scroll positions of list-like pages, restored when coming back to them.
+  const scrollMemory=new Map();
+  const RESTORE_PAGES=new Set(['library','member-list','home']);
+  let lastRouteKey=null;
+  const routeKey=route=>`${route.area}:${route.page||''}`;
+  window.V14ScrollMemory={take(key){const value=scrollMemory.get(key);scrollMemory.delete(key);return value;}};
+
   function renderRoute(route){
+    if(lastRouteKey)scrollMemory.set(lastRouteKey,window.scrollY);
+    lastRouteKey=routeKey(route);
+    document.querySelectorAll(PAGE_PANELS).forEach(dialog=>dialog.close());
+    if(!document.getElementById('global-drawer')?.hidden)window.V14ActionDetail?.close?.();
+    if(document.getElementById('replacement-drawer')&&!document.getElementById('replacement-drawer').hidden)window.V14CoachModules?.ReplacementDrawer?.close?.();
     window.V14CoachModules?.MemberCenter?.routeChanged?.(route);
     if(!isF111ComposerRoute(route))window.V14CoachModules?.ComposerView?.resetMemberContextBinding?.();
     const main=document.getElementById('app-main');
@@ -69,7 +83,6 @@
     titleNode.textContent=title;
     document.getElementById('page-subtitle').textContent=sub;
     setActive(['member-list','member-detail'].includes(route.page)?'members':route.area);
-    document.querySelectorAll('dialog[data-member-save-dialog][open]').forEach(dialog=>dialog.close());
     const renderers=window.V14Views||{};
     const fn=renderers[route.area];
     const restoreUi=isF111ComposerRoute(route)?window.V14CoachModules?.ComposerView?.captureUi(main):null;
@@ -78,8 +91,19 @@
     const bind=window.V14Bind?.[route.area]; if(typeof bind==='function') bind(route);
     if(window.V14ModuleCopy?.bind) window.V14ModuleCopy.bind(main);
     if(!restoreUi?.())main.focus({preventScroll:true});
-    if((route.page==='prep'&&route.query?.slot)||['member-detail','member-list'].includes(route.page))window.scrollTo({top:0,behavior:'instant'});
+    // Member list restores its position once its cards arrive (see member center); other list pages right away.
+    const remembered=RESTORE_PAGES.has(route.page||route.area)&&route.page!=='member-list'?window.V14ScrollMemory.take(lastRouteKey):undefined;
+    if(remembered!==undefined)window.scrollTo({top:remembered,behavior:'instant'});
+    else if(!isF111ComposerRoute(route))window.scrollTo({top:0,behavior:'instant'});
+    document.getElementById('app-splash')?.remove();
   }
+
+  function syncOnline(){
+    const banner=document.getElementById('offline-banner');
+    if(banner)banner.hidden=navigator.onLine;
+  }
+  window.addEventListener('online',syncOnline);
+  window.addEventListener('offline',syncOnline);
   window.addEventListener('DOMContentLoaded',()=>{
     const menu=document.getElementById('mobile-navigation');
     menu.append(document.querySelector('.primary-nav').cloneNode(true));
@@ -91,6 +115,7 @@
     function syncModeButton(){const m=window.V14State.getMode();btn.dataset.mode=m;btn.querySelector('b').textContent=m==='system'?'系统管理':'教练模式';btn.querySelector('small').textContent=m==='system'?'管理训练数据和规则':'编写课程、查找动作和收藏常用训练';}
     syncModeButton();
     btn.addEventListener('click',()=>{const next=window.V14State.getMode()==='coach'?'system':'coach';window.V14State.setMode(next);syncModeButton();renderRoute(window.V14Router.parseHash(location.hash));});
+    syncOnline();
     window.V14Router.start(renderRoute);
   });
 })();

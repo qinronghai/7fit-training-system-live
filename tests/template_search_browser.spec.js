@@ -19,7 +19,7 @@ test('template-aware search finds actions and legal multi-template coach entries
   await page.setViewportSize({width:390,height:844});
   await page.goto('/#/library');
 
-  await expect(page.getByRole('heading',{name:'动作与编课搜索'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'找动作'})).toBeVisible();
   await expect(page.locator('[data-filter="templateId"]')).toBeVisible();
   await expect(page.locator('[data-filter="kind"]')).toBeVisible();
 

@@ -52,7 +52,7 @@ test('Issue 74 treats XSS search text and malformed routes as inert safe fallbac
   ]){
     await page.goto(route);
     if(route.includes('/#/library')){
-      await expect(page.getByRole('heading',{name:'动作与编课搜索'})).toBeVisible();
+      await expect(page.getByRole('heading',{name:'找动作'})).toBeVisible();
     }else{
       await expect(page.locator('#page-title')).toHaveText('页面不存在');
       await expect(page.getByRole('link',{name:'返回编课中心'})).toBeVisible();

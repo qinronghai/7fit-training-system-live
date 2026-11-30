@@ -6,7 +6,7 @@
   const excludedCategories=new Set(['热身','激活','活动','放松','体能']);
   let dialog=null,returnFocus=null,returnFocusSessionId='',requestVersion=0,currentSessionId='',currentSession=null,currentItems=[],mutationInFlight=false,onSessionChanged=null;
 
-  function dateLabel(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.replaceAll('-','.'):esc(value||'日期未记录');}
+  function dateLabel(value){if(window.V14MemberQueue?.isPlaceholder?.(value))return '未定日期';return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.replaceAll('-','.'):esc(value||'日期未记录');}
   function statusLabel(status){return ({PLANNED:'待训练',COMPLETED:'已完成',CANCELLED:'已取消'})[status]||'状态未知';}
   function doseUnit(dose){
     return /秒/.test(dose||'')?'秒':/米/.test(dose||'')?'米':'';
@@ -209,7 +209,8 @@
     const recoverySection=`<section class="member-session-section" data-member-session-recovery><h4>训练后恢复 · 拉伸</h4>${recoveryRows?`<ul class="member-session-recovery-list">${recoveryRows}</ul>`:'<p class="member-state-note">此历史记录未保存训练后拉伸快照。</p>'}</section>`;
     const actions=editable?executionActions():readOnlyActions();
     const record=window.V14MemberRecord?.markup?.(currentSession,currentItems,details,window.V14CoachModules?.MemberCenter?.currentMemberName?.())||{top:'',bottom:''};
-    const content=editable?`<form data-session-execution novalidate>${prepSection}${trainingSection}${recoverySection}${actions}</form>`:`${record.top}${prepSection}${trainingSection}${recoverySection}${record.bottom}${actions}`;
+    const listHint=editable?'<p class="member-session-list-hint" data-session-list-hint>列表记录：不进入上课模式，直接逐项填写实际数据（可选），最后点「完成本节课」。想一个动作一屏、打勾计组，用「开始上课」。</p>':'';
+    const content=editable?`<form data-session-execution novalidate>${listHint}${prepSection}${trainingSection}${recoverySection}${actions}</form>`:`${record.top}${prepSection}${trainingSection}${recoverySection}${record.bottom}${actions}`;
     dialog.querySelector('[data-session-detail-content]').innerHTML=`<div class="member-session-summary"><h3>${esc(currentSession.sessionTitle||currentSession.templateKey||'训练课程')}</h3><p>${esc(currentSession.templateKey||'课程')} · ${esc(currentSession.levelSnapshot||'等级未记录')}</p>${currentSession.coachNote?`<p>${esc(currentSession.coachNote)}</p>`:''}</div>${content}<div class="member-session-mutation-error" data-session-mutation-error role="alert" hidden></div>`;
   }
 
@@ -351,6 +352,11 @@
     mutationInFlight=true;setMutationState(true);
     const version=requestVersion,sessionId=currentSession.id;
     try{
+      // Completing a queued or overdue class records it on the day it was actually taught.
+      const day=window.V14MemberQueue?.today?.();
+      if(day&&currentSession.sessionDate!==day){
+        currentSession=await window.V14MemberAPI.updateSession(sessionId,currentSession.revision,{sessionDate:day});
+      }
       const result=await window.V14MemberAPI.completeSession(sessionId,currentSession.revision,patches);
       if(version!==requestVersion||!dialog.open)return;
       currentSession={...currentSession,...result,status:'COMPLETED'};
@@ -378,7 +384,7 @@
     const root=ensureDialog(),version=++requestVersion;
     currentSessionId=sessionId;currentSession=null;currentItems=[];returnFocus=trigger||document.activeElement;returnFocusSessionId=sessionId;onSessionChanged=sessionChanged||null;
     root.querySelector('[data-session-detail-subtitle]').textContent='正在读取课程记录…';
-    root.querySelector('[data-session-detail-content]').innerHTML='<p class="member-state-loading">正在读取课程记录…</p>';
+    root.querySelector('[data-session-detail-content]').innerHTML='<p class="member-state-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在读取课程记录…</p>';
     if(!root.open)root.showModal();
     void loadSession(sessionId,version);
   }

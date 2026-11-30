@@ -196,6 +196,13 @@ async function mockMemberApi(page, state = {}) {
       state.savedSnapshots.push(JSON.parse(JSON.stringify(body.snapshot)));
       return respond({ sessionId: body.snapshot.session.id, revision: 1, status: 'PLANNED', idempotentReplay: false });
     }
+    if (action === 'update-session') {
+      const session = state.sessions.find(value => value.id === body.sessionId);
+      if (!session) return respond({ error: 'session_not_found' }, 404);
+      (state.sessionUpdates ||= []).push(body);
+      Object.assign(session, body.patch, { revision: (session.revision || 1) + 1 });
+      return respond({ session });
+    }
     if (action === 'complete-session') {
       const session = state.sessions.find(value => value.id === body.sessionId);
       if (!session) return respond({ error: 'session_not_found' }, 404);
@@ -1083,7 +1090,8 @@ for(const width of [390,1280]){
     await expect(nav.locator('[aria-current="page"]')).toHaveAttribute('data-area','members');
     const todayButton=page.getByText('开始上课',{exact:true});
     await expect(todayButton).toBeInViewport();
-    await todayButton.click();
+    // Both of today's classes are in 待上课; the second one opens from its row.
+    await expect(page.locator('[data-member-queue] .mh-queue-title')).toHaveCount(2);
     await page.getByRole('button',{name:'今天第二节',exact:true}).click();
     await expect(page.locator('dialog[open] h3')).toHaveText('今天第二节');
     await page.keyboard.press('Escape');
