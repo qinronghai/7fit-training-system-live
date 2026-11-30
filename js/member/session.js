@@ -15,8 +15,8 @@
   function actualSummary(item){
     return [
       item.sets!==null&&item.sets!==undefined?`${item.sets} 组`:null,
-      item.reps!==null&&item.reps!==undefined&&item.reps!==''?(/(?:秒|米|次)(?:\s*\/\s*侧)?$/.test(String(item.reps))?String(item.reps):`${item.reps} 次`):null,
       item.loadKg!==null&&item.loadKg!==undefined?`${item.loadKg} kg`:null,
+      item.reps!==null&&item.reps!==undefined&&item.reps!==''?(/(?:秒|米|次)(?:\s*\/\s*侧)?$/.test(String(item.reps))?String(item.reps):`${item.reps} 次`):null,
       item.rir!==null&&item.rir!==undefined?`RIR ${item.rir}`:null,
       item.rpe!==null&&item.rpe!==undefined?`RPE ${item.rpe}`:null,
     ].filter(Boolean).join(' × ');
@@ -135,7 +135,7 @@
     const plannedPrescription=item.plannedPrescriptionSnapshot?.rawText;
     const unit=doseUnit(plannedPrescription);
     const plannedPrescriptionMarkup=plannedPrescription?`<p class="member-session-planned-prescription" data-session-planned-prescription>计划处方：${esc(plannedPrescription)}</p>`:'';
-    return `<li class="member-session-execution-item" data-session-item="${esc(item.id)}" data-vb-bucket="${bucketFor(item)}"><div class="member-session-execution-heading"><div><span>${esc(itemPhaseLabel(item,index))}</span><strong>计划：${esc(plannedName(item))}</strong></div></div>${plannedPrescriptionMarkup}${replacement}<details class="member-session-actual"><summary>添加实际数据（可选）</summary><div class="member-session-actual-grid">${actualField(item,'sets','组数',{type:'number',min:0,max:100,step:1,inputmode:'numeric'})}${actualField(item,'reps',unitLabel(unit))}${actualField(item,'loadKg','负重 kg',{type:'number',min:0,max:2000,step:0.1,inputmode:'decimal'})}${actualField(item,'rir','RIR',{type:'number',min:0,max:10,step:0.5,inputmode:'decimal'})}${actualField(item,'rpe','RPE',{type:'number',min:0,max:10,step:0.5,inputmode:'decimal'})}<label class="member-session-actual-note">备注（可选）<textarea data-session-actual="note" rows="2" maxlength="2000"></textarea></div></details></li>`;
+    return `<li class="member-session-execution-item" data-session-item="${esc(item.id)}" data-vb-bucket="${bucketFor(item)}"><div class="member-session-execution-heading"><div><span>${esc(itemPhaseLabel(item,index))}</span><strong>计划：${esc(plannedName(item))}</strong></div></div>${plannedPrescriptionMarkup}${replacement}<details class="member-session-actual"><summary>添加实际数据（可选）</summary><div class="member-session-actual-grid">${actualField(item,'sets','组数',{type:'number',min:0,max:100,step:1,inputmode:'numeric'})}${actualField(item,'loadKg','负重 kg',{type:'number',min:0,max:2000,step:0.1,inputmode:'decimal'})}${actualField(item,'reps',unitLabel(unit))}${actualField(item,'rir','RIR',{type:'number',min:0,max:10,step:0.5,inputmode:'decimal'})}${actualField(item,'rpe','RPE',{type:'number',min:0,max:10,step:0.5,inputmode:'decimal'})}<label class="member-session-actual-note">备注（可选）<textarea data-session-actual="note" rows="2" maxlength="2000"></textarea></div></details></li>`;
   }
 
   function actualItemMarkup(item,compact=false){
@@ -177,7 +177,9 @@
 
   function copyButtonMarkup(){
     if(!['PLANNED','COMPLETED'].includes(currentSession?.status)||!window.V14CoachModules?.MemberCenter?.canCopySessionToCurrentMember?.())return '';
-    return `<button type="button" data-session-copy-to-member data-session-id="${esc(currentSession.id)}">复制给会员</button>`;
+    // A finished class already has "复制小结发微信" for what was actually done; this one copies the plan, so say so.
+    const label=currentSession.status==='COMPLETED'?'复制原计划':'复制给会员';
+    return `<button type="button" data-session-copy-to-member data-session-id="${esc(currentSession.id)}">${label}</button>`;
   }
 
   function copyStatusMarkup(){
@@ -385,7 +387,7 @@
     currentSessionId=sessionId;currentSession=null;currentItems=[];returnFocus=trigger||document.activeElement;returnFocusSessionId=sessionId;onSessionChanged=sessionChanged||null;
     root.querySelector('[data-session-detail-subtitle]').textContent='正在读取课程记录…';
     root.querySelector('[data-session-detail-content]').innerHTML='<p class="member-state-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在读取课程记录…</p>';
-    if(!root.open)root.showModal();
+    if(!root.open){root.autofocus=true;root.showModal();}
     void loadSession(sessionId,version);
   }
 

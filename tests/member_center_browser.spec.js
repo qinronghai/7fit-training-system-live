@@ -597,7 +597,7 @@ async function copySourceRecordToClipboard(page, testInfo, status, sessionId) {
   await expect(completedRow.locator('[data-copy-session-to-member]')).toHaveCount(1);
   await expect(cancelledRow.locator('[data-copy-session-to-member]')).toHaveCount(0);
   await expect(plannedRow.locator('[data-copy-session-to-member]')).toHaveText('复制给会员');
-  await expect(completedRow.locator('[data-copy-session-to-member]')).toHaveText('复制给会员');
+  await expect(completedRow.locator('[data-copy-session-to-member]')).toHaveText('复制原计划');
 
   for (const viewport of [
     { width: 390, height: 844, name: '390x844' },
@@ -613,7 +613,7 @@ async function copySourceRecordToClipboard(page, testInfo, status, sessionId) {
   const row = page.locator(`[data-timeline-session="${sessionId}"]`);
   await row.locator('[data-copy-session-to-member]').click();
   await expectMemberPlanCopied(page, state, source, sessionId, 1);
-  await expect(row.locator('[data-copy-session-to-member]')).toHaveText('复制给会员');
+  await expect(row.locator('[data-copy-session-to-member]')).toHaveText(status === 'COMPLETED' ? '复制原计划' : '复制给会员');
   await page.setViewportSize({ width: 390, height: 844 });
   await row.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath(`member-copy-after-click-${status.toLowerCase()}-390x844.png`) });
@@ -639,7 +639,8 @@ async function copyFromSessionDrawerToClipboard(page, testInfo, status, sessionI
   await expect(detail).toBeVisible();
   const copyButton = detail.locator('[data-session-copy-to-member]');
   await expect(copyButton).toHaveCount(1);
-  await expect(copyButton).toHaveText('复制给会员');
+  const copyLabel = status === 'COMPLETED' ? '复制原计划' : '复制给会员';
+  await expect(copyButton).toHaveText(copyLabel);
 
   for (const viewport of [
     { width: 390, height: 844, name: '390x844' },
@@ -653,7 +654,7 @@ async function copyFromSessionDrawerToClipboard(page, testInfo, status, sessionI
 
   await copyButton.click();
   await expectMemberPlanCopied(page, state, source, sessionId, 2);
-  await expect(detail.locator('[data-session-copy-to-member]')).toHaveText('复制给会员');
+  await expect(detail.locator('[data-session-copy-to-member]')).toHaveText(copyLabel);
   await page.setViewportSize({ width: 390, height: 844 });
   await detail.locator('[data-session-copy-to-member]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath(`member-copy-drawer-after-click-${status.toLowerCase()}-390x844.png`) });

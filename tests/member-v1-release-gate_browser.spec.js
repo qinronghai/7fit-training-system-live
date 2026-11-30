@@ -219,7 +219,7 @@ test('Member-first and Template-first F111 complete the local release flow', asy
   await page.reload();
   const lastPractice=page.locator('[data-member-recent-context]');
   await expect(lastPractice).toContainText(replacementName);
-  await expect(lastPractice).toContainText('3 组 × 10 次 × 20 kg');
+  await expect(lastPractice).toContainText('3 组 × 20 kg × 10 次');
   // The today card leads the page, above the last practice.
   await expect(page.locator('.mh-today [data-member-next-session]')).toBeInViewport();
 

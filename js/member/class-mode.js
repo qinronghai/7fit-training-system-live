@@ -25,6 +25,22 @@
     return 0;
   }
 
+  // Which exercises get a weight row in class. Loaded equipment always does (cardio machines excepted, they are timed);
+  // strength work on a bench, a box or bodyweight also does, since a dumbbell or plate is often added. Empty means bodyweight.
+  const CARDIO=/^(跑步机|楼梯机|划船机|滑雪机)$/;
+  const UNLOADED=/泡沫轴|拉伸床|弹力带|战绳|炮筒|跑道|墙面/;
+  const STRENGTH_PHASES=new Set(['PRIMARY','ACCESSORY']);
+  function loadStep(item,action){
+    const equipment=String(action?.equipment||'').trim();
+    if(CARDIO.test(equipment)||/^双杠支撑保持/.test(action?.name||''))return 0;
+    const step=weightStep(equipment);
+    if(step)return step;
+    if(UNLOADED.test(equipment))return 0;
+    const category=catalog()[action?.id]?.category;
+    return STRENGTH_PHASES.has(item?.phase)||category==='主训练'?2:0;
+  }
+  const bodyweightLoad=action=>!weightStep(action?.equipment);
+
   function upper(text,pattern){
     const match=String(text||'').match(pattern);
     if(!match)return null;
@@ -94,11 +110,18 @@
     }).join('');
   }
 
-  function stepper(kind,index,value,label,unit){
+  // The "填" hint goes on the first set that is not ticked yet (set 1 at the start, later ones after a swap).
+  function firstOpenSet(){
+    const sets=state?.entries?.[state.items[state.index]?.id]?.sets||[];
+    const open=sets.findIndex(set=>!set.done);
+    return open<0?0:open;
+  }
+
+  function stepper(kind,index,value,label,unit,hint){
     const empty=value===null||value===undefined||value==='';
-    return `<div class="class-mode-stepper${empty?' empty':''}" role="group" aria-label="第 ${index+1} 组${label}">
+    return `<div class="class-mode-stepper${empty&&!hint?' empty':''}${empty&&hint?' bodyweight':''}" role="group" aria-label="第 ${index+1} 组${label}">
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="-1" aria-label="${label}减少">−</button>
-      <input type="number" inputmode="decimal" min="0" step="any" value="${empty?'':esc(value)}" placeholder="${index===0?'填':''}" data-class-input="${kind}" data-class-set="${index}" aria-label="第 ${index+1} 组${label}"><span>${esc(unit)}</span>
+      <input type="number" inputmode="decimal" min="0" step="any" value="${empty?'':esc(value)}" placeholder="${hint??(index===firstOpenSet()?'填':'')}" data-class-input="${kind}" data-class-set="${index}" aria-label="第 ${index+1} 组${label}"><span>${esc(unit)}</span>
       <button type="button" data-class-step="${kind}" data-class-set="${index}" data-class-delta="1" aria-label="${label}增加">+</button>
     </div>`;
   }
@@ -115,15 +138,15 @@
     }
     const last=historyFor(action.id);
     const lastLine=last?`<p class="class-mode-last">上次 ${esc(String(last.sessionDate||'').slice(5).replace('-','.'))}：${esc(H().actualSummary(last))}</p>`:'';
-    const step=weightStep(action.equipment),repsUnit=dose.unit||'次';
+    const step=loadStep(item,action),bodyweight=bodyweightLoad(action),repsUnit=dose.unit||'次';
     const rows=entry.sets.map((set,index)=>`<li class="class-mode-set${set.done?' done':''}">
       <span class="class-mode-set-no">${index+1}</span>
+      ${step?stepper('load',index,set.load,'重量','kg',bodyweight?'自重':undefined):''}
       ${stepper('reps',index,set.reps,dose.unit==='秒'?'时间':dose.unit==='米'?'距离':'次数',repsUnit)}
-      ${step?stepper('load',index,set.load,'重量','kg'):''}
       <button type="button" class="class-mode-check" data-class-done="${index}" aria-pressed="${set.done}" aria-label="第 ${index+1} 组${set.done?'已完成，点按撤销':'完成'}">✓</button>
     </li>`).join('');
     const swap=`<button type="button" class="class-mode-swap-open" data-class-swap-open>换动作${entry.replacementId?`<small>计划是 ${esc(H().plannedName(item))}</small>`:''}</button>`;
-    const columns=`<div class="class-mode-set class-mode-set-labels" aria-hidden="true"><span></span><span>${dose.unit==='秒'?'秒':dose.unit==='米'?'米':'次数'}</span>${step?`<span>kg · 每次 ${step}</span>`:''}<span>完成</span></div>`;
+    const columns=`<div class="class-mode-set class-mode-set-labels" aria-hidden="true"><span></span>${step?`<span>${bodyweight?'加重 kg':'重量 kg'} · 每次 ${step}</span>`:''}<span>${dose.unit==='秒'?'秒':dose.unit==='米'?'米':'次数'}</span><span>完成</span></div>`;
     return `${head}${lastLine}${limits}<div class="class-mode-sets-wrap${step?'':' no-load'}">${columns}<ol class="class-mode-sets">${rows}</ol></div>
       <div class="class-mode-set-tools"><button type="button" data-class-same>后面各组同上</button><button type="button" data-class-add-set>+ 加一组</button>${entry.sets.length>1?'<button type="button" data-class-remove-set>− 减一组</button>':''}</div>${swap}`;
   }
@@ -216,9 +239,15 @@
       candidates:H().replacementCandidates(item),
       onPick:id=>{
         if(!state)return;
+        const before=itemAction(item,entry);
         entry.replacementId=id===item.plannedActionId?undefined:id;
-        const last=historyFor(itemAction(item,entry).id);
-        entry.sets.forEach(set=>{if(!set.done)set.load=last&&Number(last.loadKg)>0?Number(last.loadKg):null;});
+        const after=itemAction(item,entry),last=historyFor(after.id);
+        // No history for the new action: keep the load of the latest ticked set when both are loaded
+        // (or both bodyweight), so the coach does not refill every set; otherwise leave it empty.
+        const doneLoad=[...entry.sets].reverse().find(set=>set.done&&Number(set.load)>0)?.load??null;
+        const carry=bodyweightLoad(before)===bodyweightLoad(after)?doneLoad:null;
+        const load=last&&Number(last.loadKg)>0?Number(last.loadKg):carry;
+        entry.sets.forEach(set=>{if(!set.done)set.load=load;});
         saveDraft();render();
       },
     });
@@ -266,7 +295,7 @@
     if(target.matches('[data-class-step]')){
       const set=entry.sets[Number(target.dataset.classSet)],kind=target.dataset.classStep,delta=Number(target.dataset.classDelta);
       if(!set)return;
-      const item=state.items[state.index],size=kind==='load'?weightStep(itemAction(item,entry).equipment):(plannedDose(item).unit==='秒'?5:1);
+      const item=state.items[state.index],size=kind==='load'?(loadStep(item,itemAction(item,entry))||2):(plannedDose(item).unit==='秒'?5:1);
       const base=set[kind]===null||set[kind]===undefined?(delta>0?0:size):Number(set[kind]);
       setValue(Number(target.dataset.classSet),kind,Math.max(0,Math.round((base+delta*size)*100)/100));
       saveDraft();render();return;
@@ -299,7 +328,7 @@
     const reps=[...new Set(done.map(set=>String(set.reps)))];
     const patch={id:item.id,completed:true,sets:done.length,reps:(reps.length===1?reps[0]:done.map(set=>set.reps).join('/'))+(unit?` ${unit}`:'')};
     const action=itemAction(item,entry),heaviest=Math.max(...done.map(set=>Number(set.load)||0));
-    if(weightStep(action.equipment)&&heaviest>0)patch.loadKg=heaviest;
+    if(loadStep(item,action)&&heaviest>0)patch.loadKg=heaviest;
     if(entry.replacementId){
       const replacement=catalog()[entry.replacementId];
       if(replacement){patch.performedActionId=replacement.id;patch.performedActionSnapshot=H().actionSnapshot(replacement);}
@@ -331,7 +360,7 @@
     const root=ensureDialog(),version=++openVersion;
     onChanged=changed||null;busy=false;state=null;
     root.querySelector('[data-class-body]').innerHTML='<p class="class-mode-loading vb-loading"><span class="vb-spinner" aria-hidden="true"></span>正在打开这节课…</p>';
-    if(!root.open)root.showModal();
+    if(!root.open){root.autofocus=true;root.showModal();}
     try{
       const data=await window.V14MemberAPI.getSession(sessionId);
       // A queued class from a package keeps a placeholder date; it takes the day it is actually taught.
@@ -361,5 +390,5 @@
     }
   }
 
-  window.V14MemberClassMode={open,weightStep};
+  window.V14MemberClassMode={open,weightStep,loadStep};
 })();

@@ -117,8 +117,8 @@
     state={member,rows,onChanged,changed:false,focusForm,today:window.V14MemberSnapshots?.localDate?.()||new Date().toISOString().slice(0,10),
       metric:MAIN.find(key=>rows.some(row=>row[key]!==undefined&&row[key]!==null))||'weightKg'};
     render();
-    if(!root.open)root.showModal();
-    root.querySelector(focusForm?'[data-body-form] input[name="weightKg"]':'.body-head button')?.focus();
+    if(!root.open){root.autofocus=true;root.showModal();}
+    if(focusForm)root.querySelector('[data-body-form] input[name="weightKg"]')?.focus();
   }
 
   window.V14MemberBodyUI={open};

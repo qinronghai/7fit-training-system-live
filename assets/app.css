@@ -2546,3 +2546,6 @@ body:has(.f111-workspace) .f111-action-drawer-close{width:44px;height:44px;flex-
 .member-device-share span{font-size:12px;color:var(--muted)}
 .member-device-auth .member-auth-recovery{color:var(--ink)!important;font-size:15px;font-weight:700}
 .member-device-auth input::placeholder{color:var(--muted);font-weight:400}
+
+/* Full-screen panels take focus themselves on open (autofocus), so no ring lands on the first button. */
+dialog:focus{outline:none}

@@ -310,9 +310,9 @@
       plan:{level:suggestion.level,lowerMode:suggestion.lowerMode,upperMode:suggestion.upperMode,coreDemand:suggestion.coreDemand},
       pack:{total:10,counts:scale(defaults.counts,10),memberCounts:defaults.counts,memberNote:defaults.note,memberEmphasis:defaults.emphasis,emphasis:defaults.emphasis,preset:'member'}};
     render();
-    if(!root.open)root.showModal();
+    if(!root.open){root.autofocus=true;root.showModal();}
     root.scrollTop=0;
-    root.querySelector('[data-plan-close],[data-plan-back]')?.focus();
+    // The panel itself takes focus on open (autofocus); no ring on 取消/返回.
   }
 
   window.V14MemberPlanner={open,recommend,patternsOf,recentCounts,packSequence,packDefaults,scale};

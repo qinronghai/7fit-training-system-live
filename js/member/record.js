@@ -37,7 +37,7 @@
     const rows=items.filter(item=>item.phase!=='PREP').map(item=>{
       const field=(key,label,value,mode)=>`<label>${label}<input name="${key}" value="${esc(value??'')}" inputmode="${mode}" autocomplete="off"></label>`;
       return `<li data-record-item="${esc(item.id)}"><div class="record-amend-head"><b>${esc(H().performedName(item))}</b><label class="record-done"><input type="checkbox" name="completed"${item.completed===true?' checked':''}> 做了</label></div>
-        <div class="record-amend-grid">${field('sets','组数',item.sets,'numeric')}${field('reps','次数',item.reps,'text')}${field('loadKg','重量 kg',item.loadKg,'decimal')}</div></li>`;
+        <div class="record-amend-grid">${field('sets','组数',item.sets,'numeric')}${field('loadKg','重量 kg',item.loadKg,'decimal')}${field('reps','次数',item.reps,'text')}</div></li>`;
     }).join('');
     return `<form class="record-amend" data-record-amend hidden><ol>${rows}</ol><p class="record-error" data-record-amend-error role="alert" hidden></p>
       <div class="record-actions"><button type="button" data-record-amend-cancel>取消</button><button type="submit" class="primary">保存补记</button></div></form>`;

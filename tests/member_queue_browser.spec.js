@@ -173,6 +173,10 @@ test('class mode carries set values forward, starts empty without history and sw
   await mode.locator('[data-class-swap-open]').click();
   const picker = page.locator('[data-action-picker]');
   await expect(picker.locator('[data-picker-tab="recommend"]')).toHaveAttribute('aria-selected', 'true');
+  // Searching from 推荐 still finds actions outside the recommended list.
+  await picker.locator('[data-picker-query]').fill('保加利亚');
+  await expect(picker.locator('[data-picker-pick]').first()).toContainText('保加利亚分腿蹲');
+  await picker.locator('[data-picker-query]').fill('');
   await picker.locator('[data-picker-tab="all"]').click();
   await picker.locator('[data-picker-query]').fill('罗马尼亚');
   await picker.locator('[data-picker-pick]').first().click();
