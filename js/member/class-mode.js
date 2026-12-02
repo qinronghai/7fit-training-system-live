@@ -174,7 +174,7 @@
       :`<button type="button" data-class-prev${state.index===0?' disabled':''}>上一个</button><button type="button" class="primary" data-class-next>${last?'完成本节课':'下一个'}</button>`;
     body.innerHTML=`<header class="class-mode-head">
         <button type="button" class="class-mode-exit" data-class-exit>退出</button>
-        <div><h3 id="class-mode-title">${esc(state.session.sessionTitle||state.session.templateKey||'今天的课')}</h3><p>${esc(state.memberName)}</p></div>
+        <div><h3 id="class-mode-title">${esc(state.session.sessionTitle||state.session.templateKey||'训练课程')}</h3><p>${esc(state.memberName)}</p></div>
       </header>
       <ol class="class-mode-beads" aria-label="动作进度">${beads()}</ol>
       <section class="class-mode-card" data-class-card>${content}</section>
@@ -209,12 +209,12 @@
     state.lastEdited=null;
     if(state.index===state.items.length-1){state.summary=true;stopRest();}
     else state.index+=1;
-    saveDraft();render();dialog.querySelector('[data-class-card]')?.scrollIntoView?.({block:'start'});
+    saveDraft();render();dialog.scrollTop=0;
   }
   function goPrev(){
-    if(state.summary){state.summary=false;render();return;}
+    if(state.summary){state.summary=false;render();dialog.scrollTop=0;return;}
     if(state.index===0)return;
-    state.index-=1;state.lastEdited=null;saveDraft();render();
+    state.index-=1;state.lastEdited=null;saveDraft();render();dialog.scrollTop=0;
   }
 
   // A horizontal swipe on the card turns the page: left for the next action, right for the previous one.
@@ -277,7 +277,7 @@
     if(!target||!state)return;
     if(target.matches('[data-class-exit]')){dialog.close();return;}
     if(target.matches('[data-class-swap-open]')){openPicker();return;}
-    if(target.matches('[data-class-jump]')){state.summary=false;state.lastEdited=null;state.index=Number(target.dataset.classJump);saveDraft();render();return;}
+    if(target.matches('[data-class-jump]')){state.summary=false;state.lastEdited=null;state.index=Number(target.dataset.classJump);saveDraft();render();dialog.scrollTop=0;return;}
     if(target.matches('[data-class-prev]')){goPrev();return;}
     if(target.matches('[data-class-next]')){goNext();return;}
     if(target.matches('[data-class-back-to-list]')){state.summary=false;render();return;}
@@ -385,7 +385,7 @@
       render();
     }catch(_){
       if(version!==openVersion)return;
-      root.querySelector('[data-class-body]').innerHTML='<div class="class-mode-loading"><p>今天的课暂时打不开，请检查网络。</p><button type="button" data-class-exit>退出</button></div>';
+      root.querySelector('[data-class-body]').innerHTML='<div class="class-mode-loading"><p>这节课暂时打不开，请检查网络。</p><button type="button" data-class-exit>退出</button></div>';
       root.querySelector('[data-class-exit]').addEventListener('click',()=>root.close(),{once:true});
     }
   }

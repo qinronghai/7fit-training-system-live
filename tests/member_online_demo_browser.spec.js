@@ -33,12 +33,9 @@ test('public member page can read and change isolated samples without a staff se
   const memberUrl = page.url();
   await page.locator('[data-member-next-session]').click();
   await expect(page.locator('[data-save-member-session]')).toContainText('本地体验会员');
+  // The member is already open, so one tap saves without the selector sheet.
   await page.locator('[data-save-member-session]').click();
-  const save = page.locator('[data-member-save-dialog]');
-  await expect(save).toContainText('示例数据');
-  await save.locator('[data-member-save-select]').selectOption({ label: '本地体验会员' });
-  await save.locator('[data-member-save-submit]').click();
-  await expect(save.locator('[data-member-save-status]')).toContainText('待训练');
+  await expect(page.locator('[data-save-member-session]')).toContainText('已保存到本地体验会员 · 待上课');
   await page.goto(memberUrl);
   await expect(page.locator('[data-timeline-session] [data-session-status="PLANNED"]')).toBeVisible();
   expect(memberRequests).toEqual([]);

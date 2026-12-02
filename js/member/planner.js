@@ -137,20 +137,21 @@
   }
 
   // When the new class is taught: today, next in line, last in line, or on a chosen day.
-  const WHEN=[['today','今天上'],['next','下一节就上'],['last','排在最后'],['date','选日期']];
+  const WHEN=[['today','今天'],['tomorrow','明天'],['next','下一节就上'],['last','排在最后'],['date','选日期']];
   function whenMarkup(){
-    const options=WHEN.filter(([id])=>state.queue.length||id==='today'||id==='date');
-    const position=state.when==='next'?`排在队列最前，现在的第 1 节往后挪`:state.when==='last'?`排在第 ${state.queue.length+1} 节`:state.when==='date'?'到那天会排在当天最前':'今天就上';
+    const options=WHEN.filter(([id])=>state.queue.length||!['next','last'].includes(id));
+    const position=state.when==='next'?`排在队列最前，现在的第 1 节往后挪`:state.when==='last'?`排在第 ${state.queue.length+1} 节`:state.when==='date'?'到那天会排在当天最前':state.when==='tomorrow'?'明天上':'今天就上';
     return `<section class="plan-card"><p class="plan-label">什么时候上</p><div class="plan-chips" role="group" aria-label="什么时候上">${options.map(([id,label])=>`<button type="button" data-plan-when="${id}" aria-pressed="${state.when===id}">${label}</button>`).join('')}</div>
       ${state.when==='date'?`<label class="plan-date">日期<input type="date" data-plan-date value="${esc(state.date)}" min="${esc(today())}"></label>`:''}
       <p class="plan-muted">${position}</p></section>`;
   }
-  function saveLabel(){return ({today:'存为今天的课',next:'存为下一节',last:'排到最后',date:'按日期保存'})[state.when];}
+  function saveLabel(){return ({today:'存为今天的课',tomorrow:'存为明天的课',next:'存为下一节',last:'排到最后',date:'按日期保存'})[state.when];}
   function whenDate(){
     const Q=window.V14MemberQueue;
     if(state.when==='next')return Q.firstSlot(state.queue);
     if(state.when==='last')return Q.lastSlot(state.queue);
     if(state.when==='date')return state.date;
+    if(state.when==='tomorrow')return shiftDate(today(),1);
     return today();
   }
 
@@ -165,14 +166,14 @@
     const levels=['L1','L2','L3','L4'].map(level=>`<button type="button" data-plan-level="${level}" aria-pressed="${level===p.level}">${level}</button>`).join('');
     const cores=Object.keys(cfg().coreDemands||{}).map(key=>`<button type="button" data-plan-core="${key}" aria-pressed="${key===p.coreDemand}">${esc(coreName(key))}</button>`).join('');
     const href=`#/coach/f111?memberId=${encodeURIComponent(state.member.id)}&amp;level=${p.level}&amp;lower=${p.lowerMode}&amp;upper=${p.upperMode}&amp;core=${p.coreDemand}`;
-    return `<header class="plan-head"><div><h2 id="plan-dialog-title">${state.queue.length?'再排一节':'排今天的课'}</h2><p>${esc(state.member.displayName)} · ${p.level}</p></div><button type="button" data-plan-close>取消</button></header>
+    return `<header class="plan-head"><div><h2 id="plan-dialog-title">${state.queue.length?'再排一节':'排一节课'}</h2><p>${esc(state.member.displayName)} · ${p.level}</p></div><button type="button" data-plan-close>取消</button></header>
       <section class="plan-card lead"><p class="vb-label">${state.isRecommended?'按轮换推荐':'已调整'}</p><h3>${esc(modeName(p.lowerMode))} + ${esc(modeName(p.upperMode))}</h3><p class="plan-muted">核心：${esc(coreName(p.coreDemand))} · 约 60 分钟</p>
         <ul class="plan-reasons">${state.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>${reminderMarkup()}</section>
+      ${whenMarkup()}
       <section class="plan-card"><p class="plan-label">下肢</p>${chipRow('lower',LOWER,p.lowerMode)}<p class="plan-label">上肢</p>${chipRow('upper',UPPER,p.upperMode)}
         <details class="plan-fold"><summary>等级 ${p.level} · 核心 ${esc(coreName(p.coreDemand))}<em>调整</em></summary><p class="plan-label">等级</p><div class="plan-chips" role="group">${levels}</div><p class="plan-label">核心</p><div class="plan-chips" role="group">${cores}</div></details>
         <button type="button" class="plan-link" data-plan-pack-open>一次排一期（8–15 节）<span aria-hidden="true">›</span></button></section>
       <section class="plan-card">${preview}</section>
-      ${whenMarkup()}
       <p class="plan-error" data-plan-error role="alert" hidden></p>
       <footer class="plan-foot"><a href="${href}" data-plan-to-composer>去编课页细调</a><button type="button" class="primary" data-plan-save${state.previewOk?'':' disabled'}>${state.busy?'正在保存…':saveLabel()}</button></footer>`;
   }

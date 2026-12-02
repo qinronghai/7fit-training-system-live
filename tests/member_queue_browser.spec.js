@@ -85,6 +85,8 @@ test('待上课 lists the queue in order and reorders, moves and deletes classes
   await expect(queue.locator('.mh-queue-list').first().locator('> li')).toHaveCount(5);
   await expect(queue.locator('[data-queue-rest] > summary')).toHaveText('还有 2 节');
   await expect(queue.locator('li').first()).toContainText('未定日期');
+  await expect(queue.locator(`[data-queue-session="${id(1)}"] [data-queue-front]`)).toHaveCount(0);
+  await expect(queue.locator(`[data-queue-session="${id(7)}"] [data-queue-end]`)).toHaveCount(0);
 
   await queue.locator(`[data-queue-down="${id(1)}"]`).click();
   await expect(page.locator('.mh-today h2')).toContainText('下肢拉 + 垂直推');
@@ -108,6 +110,7 @@ test('an overdue class is flagged first and can be moved to the end or cancelled
   await expect(card.locator('.vb-label')).toContainText('过期未上');
   await expect(card.locator('h2')).toHaveText('第 1/2 节｜下肢推 + 水平拉');
   await expect(card.getByRole('button', { name: '接着上' })).toBeVisible();
+  await expect(card.locator('[data-member-plan-open]')).toBeVisible();
   await card.getByRole('button', { name: '移到最后' }).click();
   await expect(card).not.toHaveClass(/overdue/);
   await expect(card.locator('h2')).toContainText('臀伸 + 垂直拉');

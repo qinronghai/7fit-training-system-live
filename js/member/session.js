@@ -145,18 +145,22 @@
     const amount=actualSummary(item);
     const equipment=item.performedActionSnapshot?.equipment||item.plannedActionSnapshot?.equipment||'';
     const missingLoad=recorded&&item.loadKg==null&&(amount||/杠铃|哑铃|壶铃|配重|器械|绳索/.test(equipment));
-    const metrics=[amount||'实练明细未记录',missingLoad?'重量未记录':''].filter(Boolean).join(' · ');
+    const doneLabel=item.phase==='PREP'?'已完成':'实练明细未记录';
+    const metrics=[amount||doneLabel,missingLoad?'重量未记录':''].filter(Boolean).join(' · ');
     const plan=item.plannedPrescriptionSnapshot?.rawText;
     const original=`<details class="member-original"><summary>原计划</summary><p>计划：${esc(plannedName(item))}${plan?' · '+esc(plan):''}</p></details>`;
     return `<li class="member-session-item"><strong>${esc(changed?'实际：'+name:name)}</strong>${recorded?`<p>${esc(metrics)}</p>`:''}${compact&&!changed?'':original}${item.note?`<small>${esc(item.note)}</small>`:''}</li>`;
   }
 
-  async function lastPractice(context){
+  async function lastPracticeDetail(context){
     const id=context?.lastCompletedSession?.id;
-    if(!id)return [];
+    if(!id)return {session:null,items:[]};
     const {session,items}=await window.V14MemberAPI.getSession(id);
     if(session?.id!==id||session.memberId!==context.memberId||session.status!=='COMPLETED')throw new Error('课程记录已变更');
-    return (items||[]).slice().sort((a,b)=>a.sortOrder-b.sortOrder);
+    return {session,items:(items||[]).slice().sort((a,b)=>a.sortOrder-b.sortOrder)};
+  }
+  async function lastPractice(context){
+    return (await lastPracticeDetail(context)).items;
   }
 
   function practiceMarkup(items,limit=items.length){
@@ -214,6 +218,9 @@
     const listHint=editable?'<p class="member-session-list-hint" data-session-list-hint>列表记录：不进入上课模式，直接逐项填写实际数据（可选），最后点「完成本节课」。想一个动作一屏、打勾计组，用「开始上课」。</p>':'';
     const content=editable?`<form data-session-execution novalidate>${listHint}${prepSection}${trainingSection}${recoverySection}${actions}</form>`:`${record.top}${prepSection}${trainingSection}${recoverySection}${record.bottom}${actions}`;
     dialog.querySelector('[data-session-detail-content]').innerHTML=`<div class="member-session-summary"><h3>${esc(currentSession.sessionTitle||currentSession.templateKey||'训练课程')}</h3><p>${esc(currentSession.templateKey||'课程')} · ${esc(currentSession.levelSnapshot||'等级未记录')}</p>${currentSession.coachNote?`<p>${esc(currentSession.coachNote)}</p>`:''}</div>${content}<div class="member-session-mutation-error" data-session-mutation-error role="alert" hidden></div>`;
+    dialog.scrollTop=0;
+    const panelBody=dialog.querySelector('.member-session-content');
+    if(panelBody)panelBody.scrollTop=0;
   }
 
   function prepSectionLabel(){return '<h5>动态热身与激活</h5>';}
@@ -393,7 +400,7 @@
 
   // Shared with class mode so both record a class the same way.
   const helpers={replacementCandidates,actionSnapshot,doseUnit,bucketFor,plannedName,performedName,actualSummary};
-  window.V14MemberSessionUI={open,lastPractice,practiceMarkup,helpers};
+  window.V14MemberSessionUI={open,lastPractice,lastPracticeDetail,practiceMarkup,helpers};
   window.V14CoachModules=window.V14CoachModules||{};
   window.V14CoachModules.MemberSessionUI=window.V14MemberSessionUI;
 })();

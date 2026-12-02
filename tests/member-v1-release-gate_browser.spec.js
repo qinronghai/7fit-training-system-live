@@ -150,19 +150,16 @@ test('Member-first and Template-first F111 complete the local release flow', asy
     displayedDoses[key]=await page.locator(`[data-composer-slot="${key}"] .composer-rx-note`).innerText();
   }
   await expect(page.locator('[data-save-member-session]')).toContainText('林同学');
+  // The member is already open, so one tap saves without the selector sheet.
   await page.locator('[data-save-member-session]').click();
   const saveDialog = page.locator('[data-member-save-dialog]');
-  const firstMemberSelect = saveDialog.locator('[data-member-save-select]');
-  await expect(firstMemberSelect).toContainText('林同学');
-  await firstMemberSelect.selectOption(MEMBER_ID);
-  await saveDialog.locator('[data-member-save-submit]').click();
-  await expect(saveDialog.locator('[data-member-save-status]')).toContainText('已保存到 林同学 · 待训练');
+  await expect(page.locator('[data-save-member-session]')).toContainText('已保存到林同学 · 待上课');
+  await expect(saveDialog).not.toBeVisible();
   const firstSnapshot = state.snapshots[0];
   for(const key of ['CORE','C'])expect(firstSnapshot.items.find(item=>item.slotKey===key).plannedPrescriptionSnapshot.rawText).toBe(displayedDoses[key]);
   const firstSessionId = firstSnapshot.session.id;
   expect(firstSnapshot.session.status).toBe('PLANNED');
   expect(firstSnapshot.session.memberId).toBe(MEMBER_ID);
-  await saveDialog.locator('[data-member-save-cancel]').click();
 
   await page.locator(`.member-first-context a[href="#/coach/members/${MEMBER_ID}"]`).click();
   await expect(page.locator(`[data-timeline-session="${firstSessionId}"] [data-session-status="PLANNED"]`)).toBeVisible();
@@ -268,15 +265,14 @@ test('Member-first and Template-first F111 complete the local release flow', asy
   await page.locator('[data-f111-mode-drawer="upper"]').click();
   await page.locator('[data-f111-mode-choice="vertical_pull"]').click();
   await expect(page).toHaveURL(/memberId=/);
+  // The member is already open, so one tap saves without the selector sheet.
   await page.locator('[data-save-member-session]').click();
-  await expect(saveDialog.locator('[data-member-save-select]')).toHaveValue(MEMBER_ID);
-  await saveDialog.locator('[data-member-save-submit]').click();
-  await expect(saveDialog.locator('[data-member-save-status]')).toContainText('已保存到 林同学');
+  await expect(page.locator('[data-save-member-session]')).toContainText('已保存到林同学');
+  await expect(saveDialog).not.toBeVisible();
   const nextPlan=state.snapshots[1];
   expect(nextPlan.session.memberId).toBe(MEMBER_ID);
   expect(nextPlan.items.find(item=>item.slotKey==='B').plannedActionId)
     .not.toBe(firstSnapshot.items.find(item=>item.slotKey==='B').plannedActionId);
-  await saveDialog.locator('[data-member-save-cancel]').click();
   await page.locator(`.member-first-context a[href="#/coach/members/${MEMBER_ID}"]`).click();
   await expect(page.locator(`[data-timeline-session="${nextPlan.session.id}"] [data-session-status="PLANNED"]`)).toBeVisible();
   await expect(page.locator(`[data-timeline-session="${firstSessionId}"] [data-session-status="COMPLETED"]`)).toBeVisible();
@@ -387,14 +383,11 @@ test('F111 isolates member drafts and preserves distance units through execution
   const core = page.locator('[data-composer-slot="CORE"]');
   await expect(core.locator('.composer-rx-note')).toContainText('米');
   await page.locator('[data-save-member-session]').click();
-  const save = page.locator('[data-member-save-dialog]');
-  await expect(save.locator('[data-member-save-select]')).toHaveValue(MEMBER_ID);
-  await save.locator('[data-member-save-submit]').click();
-  await expect(save.locator('[data-member-save-status]')).toContainText('测试会员甲');
+  await expect(page.locator('[data-save-member-session]')).toContainText('已保存到测试会员甲');
+  await expect(page.locator('[data-member-save-dialog]')).not.toBeVisible();
   const snapshot = state.snapshots[0];
   expect(snapshot.items.filter(item=>item.phase!=='PREP').map(item=>item.slotKey)).toEqual(['A','B','D2','D1','C','CORE']);
   const coreId = snapshot.items.find(item=>item.slotKey==='CORE').id;
-  await save.locator('[data-member-save-cancel]').click();
   await page.goto('/#/coach/members/' + MEMBER_ID);
   await page.locator('[data-member-queue] .mh-queue-title').first().click();
   const detail = page.locator('[data-member-session-detail]');
