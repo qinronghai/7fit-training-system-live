@@ -39,7 +39,10 @@ body:has(.member-detail-page .mh-stats){--vb-band-h:404px}
 .mh-link{flex:0 0 auto;min-height:44px;padding:0 6px;border:0;background:none;color:var(--vb-band-violet);font:inherit;font-size:14px;font-weight:var(--vb-weight-bold);cursor:pointer}
 
 .member-detail-page .member-last-practice .member-practice-items{margin:0}
-.member-detail-page .member-last-practice .member-record-link{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:4px;border:0;border-top:1px solid var(--vb-hairline);background:none;color:var(--vb-band-violet);font:inherit;font-size:15px;font-weight:var(--vb-weight-bold)}
+.member-detail-page .mh-last-actions{display:flex;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--vb-hairline)}
+.member-detail-page .member-last-practice .member-record-link,.member-detail-page .member-last-practice .member-last-copy{display:flex;align-items:center;justify-content:center;flex:1;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:12px;background:var(--vb-well);color:var(--vb-band-violet);font:inherit;font-size:14.5px;font-weight:var(--vb-weight-bold);cursor:pointer}
+.member-detail-page .member-last-practice .member-last-copy{background:var(--vb-band-violet);color:#fff}
+.member-detail-page .mh-last-status{margin:6px 0 0;text-align:center}
 
 .mh-rows{margin:8px 0 0;padding:0;list-style:none}
 .mh-rows li{display:flex;align-items:center;gap:12px;min-height:58px;border-top:1px solid var(--vb-hairline)}
@@ -321,8 +324,9 @@ body:has(.member-detail-page .mh-stats){--vb-band-h:404px}
 .mh-queue-no{flex:0 0 26px;height:26px;border-radius:50%;background:var(--vb-well);display:grid;place-items:center;font-size:13px;font-weight:var(--vb-weight-heavy)}
 .mh-queue-main{flex:1;min-width:0}
 .mh-queue-title{display:block;width:100%;padding:0;border:0;background:none;color:var(--vb-ink);font:inherit;font-size:15px;font-weight:var(--vb-weight-demi);text-align:left;overflow-wrap:anywhere;cursor:pointer}
-.mh-queue-main small{display:block;margin-top:2px;color:var(--vb-ink-2);font-size:12.5px}
+.mh-queue-main small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:3px;color:var(--vb-ink-2);font-size:12.5px}
 .mh-queue-main small b{color:var(--vb-ink)}
+.mh-queue-meta{white-space:nowrap}
 .mh-queue-actions{display:flex;align-items:center;gap:4px}
 .mh-queue-actions>button,.mh-queue-more>summary{min-width:36px;height:36px;padding:0 8px;border:0;border-radius:10px;background:var(--vb-well);color:var(--vb-ink);font:inherit;font-size:13px;font-weight:var(--vb-weight-bold);display:grid;place-items:center;cursor:pointer;list-style:none}
 .mh-queue-actions>button:first-child{background:var(--vb-band-violet);color:#fff}
@@ -353,4 +357,14 @@ body:has(.member-detail-page .mh-stats){--vb-band-h:404px}
   .member-session-dialog[open]{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;transform:none}
   .member-session-dialog[open] .member-session-panel{height:100%;max-height:none;border-radius:0}
 }
-.mh-queue-pack{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;background:var(--vb-well);color:var(--vb-band-violet);font-weight:var(--vb-weight-bold)}
+.mh-queue-pack{display:inline-block;padding:0 6px;border-radius:6px;background:var(--vb-well);color:var(--vb-band-violet);font-weight:var(--vb-weight-bold);white-space:nowrap}
+.mh-plan-links.single{grid-template-columns:minmax(0,1fr)}
+
+/* 下一节 + 待上课 in one card: big start button on top, the whole queue listed under it. */
+.member-today-actions .member-next-session{border:0}
+.member-today-actions.single{grid-template-columns:minmax(0,1fr)}
+.mh-today .mh-queue{margin-top:16px;padding-top:12px;border-top:1px solid var(--vb-line,rgba(127,127,127,.18))}
+.mh-today .mh-queue .mh-head h3{margin:0;font-size:16px;font-weight:var(--vb-weight-heavy)}
+.mh-queue-list li.next .mh-queue-title{color:var(--vb-band-violet)}
+.mh-today .mh-queue+.mh-plan-links{margin-top:12px}
+.mh-queue-actions>button[data-queue-up]:first-child{background:var(--vb-well);color:var(--vb-ink)}

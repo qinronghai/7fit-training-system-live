@@ -126,3 +126,12 @@ test('training records show pattern coverage, load progress and filtered classes
   await history.locator('.history-row').first().click();
   await expect(page.locator('[data-member-session-detail] .record-tiles')).toBeVisible();
 });
+
+test('the last completed class summary can be copied in one tap from the member home', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.goto(`/#/coach/members/${ACTIVE}`);
+  await page.locator('[data-copy-last-summary]').click();
+  await expect(page.locator('[data-last-summary-status]')).toHaveText('已复制，去微信粘贴');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('高脚杯深蹲 3 组 × 16 kg × 12 次');
+  await expect.poll(() => state.amends.length).toBe(1);
+});

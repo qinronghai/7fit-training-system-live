@@ -91,7 +91,7 @@
     try{
       const sessions=await window.V14MemberAPI.listSessions(member.id,{limit:100});
       if(!state)return;
-      state.sessions=sessions;state.hasMore=sessions.length===100;render();
+      state.sessions=sessions;state.hasMore=sessions.length===100;render();root.scrollTop=0;
       // The panel itself takes focus on open (autofocus); no ring on 关闭.
     }catch(_){
       if(state)root.innerHTML='<div class="history-loading"><p>训练记录暂时无法读取，请检查网络。</p><button type="button" data-history-close>关闭</button></div>';

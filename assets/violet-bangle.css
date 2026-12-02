@@ -123,6 +123,11 @@ button,input,select,textarea{font-family:inherit}
   /* Composer: lead title and level tabs sit on the band. */
   .f111-workspace .f111-compose-hero h1{color:var(--vb-on-band);font-size:clamp(26px,7.4vw,40px);font-weight:var(--vb-weight-heavy);letter-spacing:-.02em;line-height:1.1}
   .f111-workspace .f111-compose-hero :is(p,small,span,a){color:var(--vb-on-band-muted)}
+  .f111-workspace .f111-compose-hero .member-first-context>div>h2,.f111-workspace .f111-compose-hero .member-reference>summary h2,.f111-workspace .f111-compose-hero .member-reference>summary>span{color:var(--vb-on-band)}
+  .f111-workspace .f111-compose-hero .member-composer-profile :is(p,strong){color:var(--vb-on-band)}
+  .f111-workspace .f111-compose-hero .member-first-context-live{padding:10px 12px;border-radius:12px;background:var(--vb-sheet);color:var(--vb-ink)}
+  .f111-workspace .f111-compose-hero .member-first-context-live :is(p,small,span){color:var(--vb-ink-2)}
+  .f111-workspace .f111-compose-hero .member-first-context-live a{color:var(--vb-band-violet)}
   .f111-workspace .f111-level-switch{gap:6px;margin-bottom:var(--vb-space-4);padding:0;border:0;background:none}
   .f111-workspace .f111-level-switch a{min-height:44px;border:0!important;border-radius:var(--vb-radius-capsule)!important;background:transparent!important;box-shadow:none!important;color:var(--vb-on-band)!important;font-family:var(--vb-font-figure),var(--vb-font);font-size:var(--vb-type-tab);font-weight:var(--vb-weight-bold);letter-spacing:.08em}
   .f111-workspace .f111-level-switch a[aria-current="true"]{background:var(--vb-on-band-capsule)!important}
@@ -192,7 +197,7 @@ button,input,select,textarea{font-family:inherit}
   .member-detail-page .member-more>summary{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:var(--vb-radius-capsule);background:var(--vb-on-band-capsule);color:var(--vb-on-band)!important}
   #app-main :is(.member-last-practice,details.member-recent-context){border:0!important;border-radius:var(--vb-radius-sheet)!important;background:var(--vb-sheet)!important;box-shadow:var(--vb-shadow-sheet)}
   .member-detail-page .member-detail-actions button{border:0!important;background:var(--vb-on-band-capsule)!important;color:var(--vb-on-band)!important;border-radius:var(--vb-radius-capsule)!important}
-  .member-detail-page .member-next-session{border-radius:var(--vb-radius-pill);background:var(--vb-band-violet)!important;color:#fff!important;font-weight:var(--vb-weight-heavy)}
+  .member-detail-page .member-next-session{border:0;border-radius:var(--vb-radius-pill);background:var(--vb-band-violet)!important;color:#fff!important;font-weight:var(--vb-weight-heavy)}
 
   /* Page heroes become sheets; section sub-navigation becomes band tabs. */
   #app-main .view-hero{border:0!important;border-radius:var(--vb-radius-sheet)!important;background:var(--vb-sheet)!important;color:var(--vb-ink)!important;box-shadow:var(--vb-shadow-sheet)}

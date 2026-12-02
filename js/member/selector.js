@@ -280,13 +280,37 @@
       if(current!==opening)return;
       current.intent=intent;
       await restoreIntentSelection(memberSearchVersion);
+      if(options?.autoSave===true&&current===opening)await autoSave(opening,trigger);
     }catch(error){showError(error);}
+  }
+
+  // The composer already knows the member ("保存到陈同学"), so one tap saves. The sheet only stays
+  // open when there is something to decide: already saved, an unconfirmed earlier save, or an error.
+  async function autoSave(opening,trigger){
+    const submitButton=dialog?.querySelector('[data-member-save-submit]'),select=dialog?.querySelector('[data-member-save-select]');
+    const ready=()=>current===opening&&submitButton&&!submitButton.hidden&&!submitButton.disabled&&!busy&&!current.intent&&!current.selectedIntent?.status&&select?.value===opening.memberId&&submitButton.textContent.startsWith('保存到');
+    // The member list loads after the sheet opens; wait (briefly) until the routed member is selected.
+    for(let waited=0;!ready()&&waited<4000;waited+=20){
+      if(current!==opening||!dialog?.open)return;
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    if(!ready())return;
+    const name=members.find(member=>member.id===opening.memberId)?.displayName||'会员';
+    await submit();
+    if(current!==opening||current.intent?.status!=='SAVED')return;
+    close();
+    if(trigger?.isConnected){
+      const label=trigger.textContent;
+      trigger.textContent=`✓ 已保存到${name} · 待上课`;trigger.disabled=true;
+      setTimeout(()=>{if(trigger.isConnected){trigger.textContent=label;trigger.disabled=false;}},2500);
+      trigger.focus();
+    }
   }
 
   function bind(root,getResolvedSession,getMemberId,getSessionDetails){
     if(!root)return;
     root.querySelectorAll('[data-save-member-session]').forEach(button=>button.addEventListener('click',()=>{
-      try{void open(button,getResolvedSession(),getMemberId?.()||null,{sessionDetails:getSessionDetails?.()||null});}
+      try{const memberId=getMemberId?.()||null;void open(button,getResolvedSession(),memberId,{sessionDetails:getSessionDetails?.()||null,autoSave:Boolean(memberId)});}
       catch(_){button.focus();}
     }));
   }

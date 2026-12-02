@@ -308,13 +308,10 @@ test('Member-first save ignores another member’s saved intent and selects the 
     localStorage.setItem(window.V14MemberSnapshots.STORAGE_KEY, JSON.stringify(store));
   }, members[0].id);
 
+  // The routed member is known, so one tap saves without asking again.
   await page.locator('[data-save-member-session]').click();
-  const dialog = page.locator('[data-member-save-dialog]');
-  const select = dialog.locator('[data-member-save-select]');
-  await expect(select).toHaveValue(routedMember.id);
-  await expect(dialog.locator('[data-member-save-status]')).not.toContainText('已保存到 林同学');
-  await dialog.locator('[data-member-save-submit]').click();
-  await expect(dialog.locator('[data-member-save-status]')).toContainText('已保存到 王同学 · 待训练');
+  await expect(page.locator('[data-save-member-session]')).toContainText('已保存到王同学 · 待上课');
+  await expect(page.locator('[data-member-save-dialog]')).not.toBeVisible();
   expect(snapshots).toHaveLength(1);
   expect(snapshots[0].session.memberId).toBe(routedMember.id);
 });
@@ -465,16 +462,11 @@ test('Member-first selector preselects a routed member outside the first 100 row
   }, directory);
 
   await page.goto(`/#/coach/f111?memberId=${routedMember.id}&level=L3&lower=squat&upper=horizontal_pull&core=anti_extension`);
+  // The routed member is looked up past the first 100 rows, then one tap saves without asking again.
   await page.locator('[data-save-member-session]').click();
-  const dialog = page.locator('[data-member-save-dialog]');
-  const select = dialog.locator('[data-member-save-select]');
-  await expect(select.locator(`option[value="${routedMember.id}"]`)).toHaveCount(1);
-  await expect(select).toHaveValue(routedMember.id);
-  await expect(dialog.locator('[data-member-save-submit]')).toBeEnabled();
+  await expect(page.locator('[data-save-member-session]')).toContainText(`已保存到${routedMember.displayName} · 待上课`);
+  await expect(page.locator('[data-member-save-dialog]')).not.toBeVisible();
   expect(calls.some(call => call.action === 'get-member' && call.memberId === routedMember.id)).toBeTruthy();
-
-  await dialog.locator('[data-member-save-submit]').click();
-  await expect(dialog.locator('[data-member-save-status]')).toContainText(`已保存到 ${routedMember.displayName} · 待训练`);
   expect(snapshots).toHaveLength(1);
   expect(snapshots[0].session.memberId).toBe(routedMember.id);
 });
